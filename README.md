@@ -45,4 +45,4 @@ Read the guides in order — each builds on the previous one. Then work through 
 
 ## License
 
-CC BY 4.0 — reuse freely with credit. See [LICENSE](LICENSE).
+MIT — reuse freely; keep the copyright notice. See [LICENSE](LICENSE).
