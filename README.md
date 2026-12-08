@@ -25,7 +25,7 @@ Read the guides in order — each builds on the previous one. Then work through 
 | 07 | [Detection Rules Explained](guides/07-detection-rules-explained.md) | Rule anatomy and types, the rule lifecycle, false positives and tuning. |
 | 08 | [Analytical Rules & Use Cases](guides/08-analytical-rules-and-use-cases.md) | Use cases, cross-platform rule naming, default vs custom rules, fine-tuning. |
 
-## The rule packs — 104 explained detections
+## The rule packs — 107 explained detections
 
 | Pack | Rules | Highlights |
 |------|-------|------------|

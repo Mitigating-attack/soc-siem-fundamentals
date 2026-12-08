@@ -135,6 +135,14 @@ detection:
 level: high
 ```
 
+## 16. SSO ticket replay (same ticket, two sources)
+
+- **Detects:** The same single sign-on ticket, token, or session artifact presented from two different source addresses or devices — for example a CAS service ticket or SAML assertion reused from a second network location shortly after first use.
+- **Why it matters:** SSO systems (CAS, SAML, OIDC) concentrate trust: one stolen ticket can open many applications. Ticket replay is how attackers turn a single captured artifact into broad access, and recent intrusions have abused SSO flows with automated tooling.
+- **Log source & key fields:** SSO/IdP authentication logs. Fields: ticket/token ID, `user`, `source_ip`, `device`, service/application accessed, `timestamp`. Alert on one ticket ID from two addresses, on tickets used after their expected lifetime, and on ticket validation failures followed by success from a new source.
+- **MITRE ATT&CK:** T1550.003 — Use Alternate Authentication Material: Pass the Ticket; T1078 — Valid Accounts.
+- **False positives:** Users moving between office Wi-Fi and VPN mid-session can change address legitimately. Require a short window plus a device or geography change, and allowlist known VPN egress ranges.
+
 Tuning notes that apply pack-wide: baseline each rule for 1–2 weeks in
 audit mode, allowlist known scanners/service accounts by identity (not
 by disabling the rule), and measure the true-positive rate monthly —
