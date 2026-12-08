@@ -10,7 +10,7 @@ A vendor-neutral training series that teaches security operations from zero — 
 
 ## How to use this repo
 
-Read the guides in order — each builds on the previous one. Then work through the rule packs: every rule is explained (what it detects, why it matters, the log source and fields, its MITRE ATT&CK mapping, and its false positives), with Sigma-style implementation examples you can adapt to any SIEM.
+Read the guides in order — each builds on the previous one. Then work through the rule packs: every rule is explained (what it detects, why it matters, the log source and fields, its MITRE ATT&CK mapping, and its false positives), with a worked Sigma-style example per pack (full Sigma conversions coming).
 
 ## The guides
 
@@ -29,14 +29,14 @@ Read the guides in order — each builds on the previous one. Then work through 
 
 | Pack | Rules | Highlights |
 |------|-------|------------|
-| [Windows](rules/windows.md) | 14 | Brute force, spraying, LOLBins, LSASS access, audit log cleared |
+| [Windows](rules/windows.md) | 15 | Brute force, spraying, LOLBins, LSASS access, audit log cleared |
 | [Linux](rules/linux.md) | 12 | SSH attacks, sudo abuse, cron/systemd persistence, auditd tampering |
 | [Firewall & Network](rules/firewall-network.md) | 12 | Port scans, exfiltration, DNS tunnelling, beaconing |
 | [WAF & Web Application](rules/waf-web-application.md) | 12 | SQLi, XSS, SSRF, XXE, credential stuffing, API abuse |
-| [Microsoft Entra ID](rules/entra-id.md) | 14 | Impossible travel, MFA fatigue, consent phishing, mailbox forwarding |
+| [Microsoft Entra ID](rules/entra-id.md) | 15 | Impossible travel, MFA fatigue, consent phishing, mailbox forwarding |
 | [Microsoft Azure](rules/azure.md) | 12 | Role assignments, Key Vault access, crypto mining, Run Command |
 | [Active Directory](rules/active-directory.md) | 14 | Kerberoasting, golden ticket, DCSync, DCShadow, NTLM relay |
-| [Web Application](rules/web-application.md) | 14 | Account takeover, session hijacking, bulk data access, payment anomalies |
+| [Web Application](rules/web-application.md) | 15 | Account takeover, session hijacking, bulk data access, payment anomalies |
 
 ## Companion material
 

@@ -114,6 +114,14 @@
 - **MITRE ATT&CK:** T1190 — Exploit Public-Facing Application.
 - **False positives:** Genuine bugs generate errors too. Distinguish by source (one external address generating many errors is probing; errors spread across many users are a bug) and by error type (SQL syntax errors are rarely a bug in production).
 
+## 15. Mail-server web exploitation (OWA / Exchange-style attacks)
+
+- **Detects:** Exploitation patterns against a mail server's web interface — requests to Outlook Web Access (OWA) or Exchange endpoints carrying traversal sequences, unexpected HTTP methods, or webshell-style parameters, especially from external sources that have never authenticated.
+- **Why it matters:** Internet-facing Exchange servers are among the most exploited systems in the world; CISA's KEV catalog repeatedly lists Exchange flaws under active exploitation. A successful exploit gives the attacker mailbox access and a foothold inside the network.
+- **Log source & key fields:** IIS / web access logs for the mail server, plus Exchange application logs. Fields: `uri` (`/owa/`, `/ecp/`, `/ews/`), `source_ip`, `user_agent`, `status_code`, request body indicators where logged. Alert on exploit-pattern URIs from unauthenticated external sources, and on any new file written under the web root.
+- **MITRE ATT&CK:** T1190 — Exploit Public-Facing Application.
+- **False positives:** Vulnerability scanners (allowlist your own scanner by identity), and legitimate EWS clients with unusual user agents. Baseline which user agents your mail clients use; alert on the rest.
+
 ## Implementing these rules
 
 Every rule above is written against normalized fields (Guide 04), so the
@@ -133,14 +141,6 @@ detection:
   condition: login_fail | count(distinct user) by src_ip > 30 in 10m
 level: high
 ```
-
-## 16. Mail-server web exploitation (OWA / Exchange-style attacks)
-
-- **Detects:** Exploitation patterns against a mail server's web interface — requests to Outlook Web Access (OWA) or Exchange endpoints carrying traversal sequences, unexpected HTTP methods, or webshell-style parameters, especially from external sources that have never authenticated.
-- **Why it matters:** Internet-facing Exchange servers are among the most exploited systems in the world; CISA's KEV catalog repeatedly lists Exchange flaws under active exploitation. A successful exploit gives the attacker mailbox access and a foothold inside the network.
-- **Log source & key fields:** IIS / web access logs for the mail server, plus Exchange application logs. Fields: `uri` (`/owa/`, `/ecp/`, `/ews/`), `source_ip`, `user_agent`, `status_code`, request body indicators where logged. Alert on exploit-pattern URIs from unauthenticated external sources, and on any new file written under the web root.
-- **MITRE ATT&CK:** T1190 — Exploit Public-Facing Application.
-- **False positives:** Vulnerability scanners (allowlist your own scanner by identity), and legitimate EWS clients with unusual user agents. Baseline which user agents your mail clients use; alert on the rest.
 
 Tuning notes that apply pack-wide: baseline each rule for 1–2 weeks in
 audit mode, allowlist known scanners/service accounts by identity (not

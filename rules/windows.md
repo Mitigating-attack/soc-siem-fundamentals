@@ -114,6 +114,14 @@
 - **MITRE ATT&CK:** T1091 — Replication Through Removable Media.
 - **False positives:** Legitimate keyboards, mice, and headsets trigger this constantly on workstations. Scope the rule to servers and to storage-class devices, not to every USB device on every laptop.
 
+## 15. Unapproved remote-access tool installed or run
+
+- **Detects:** Installation or execution of a remote-access/remote-support tool (TeamViewer, AnyDesk, ScreenConnect-style agents, portable variants) on a workstation or server where that tool is not part of the approved software inventory.
+- **Why it matters:** Attackers routinely install legitimate remote-access tools to keep persistent, hard-to-distinguish access — and flaws in these tools themselves get exploited (TeamViewer flaws have appeared in critical disclosures). An unapproved remote tool on a server is rarely innocent.
+- **Log source & key fields:** EDR/process logs and software-inventory logs. Fields: `process_name`, `file_path`, `user`, `host`, parent process, network connections to the vendor's relay infrastructure. Alert on first-seen remote-tool binaries, especially on servers and when launched by a non-IT user.
+- **MITRE ATT&CK:** T1219 — Remote Access Software.
+- **False positives:** IT support legitimately using approved tools. Maintain an approved-tool list with approved installer hashes and support accounts; alert on anything outside it, including portable copies in user folders.
+
 ## Implementing these rules
 
 Every rule above is written against normalized fields (Guide 04), so the
@@ -135,14 +143,6 @@ detection:
              followed-by success within 10m   # correlation-style pseudocode
 level: high
 ```
-
-## 16. Unapproved remote-access tool installed or run
-
-- **Detects:** Installation or execution of a remote-access/remote-support tool (TeamViewer, AnyDesk, ScreenConnect-style agents, portable variants) on a workstation or server where that tool is not part of the approved software inventory.
-- **Why it matters:** Attackers routinely install legitimate remote-access tools to keep persistent, hard-to-distinguish access — and flaws in these tools themselves get exploited (TeamViewer flaws have appeared in critical disclosures). An unapproved remote tool on a server is rarely innocent.
-- **Log source & key fields:** EDR/process logs and software-inventory logs. Fields: `process_name`, `file_path`, `user`, `host`, parent process, network connections to the vendor's relay infrastructure. Alert on first-seen remote-tool binaries, especially on servers and when launched by a non-IT user.
-- **MITRE ATT&CK:** T1219 — Remote Access Software.
-- **False positives:** IT support legitimately using approved tools. Maintain an approved-tool list with approved installer hashes and support accounts; alert on anything outside it, including portable copies in user folders.
 
 Tuning notes that apply pack-wide: baseline each rule for 1–2 weeks in
 audit mode, allowlist known scanners/service accounts by identity (not
