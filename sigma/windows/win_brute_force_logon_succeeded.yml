@@ -1,0 +1,98 @@
+title: Failed Windows Logon
+name: failed_logon
+id: 96be4bb3-4ecb-49b5-a0df-9de9a7fe02fd
+status: test
+description: Base rule for brute-force correlation - Windows failed logon (Event ID 4625).
+references:
+    - https://attack.mitre.org/techniques/T1110/001/
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4625
+    condition: selection
+level: informational
+tags:
+    - attack.credential-access
+    - attack.t1110.001
+---
+title: Successful Windows Logon
+name: successful_logon
+id: ba0a75f2-90fb-4de4-a4b6-843dee63e692
+status: test
+description: Base rule for brute-force correlation - Windows successful logon (Event ID 4624).
+references:
+    - https://attack.mitre.org/techniques/T1110/001/
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4624
+    condition: selection
+level: informational
+tags:
+    - attack.credential-access
+    - attack.t1110.001
+---
+title: Brute Force Failure Burst (Windows)
+name: brute_force_failures
+id: 8f14e45f-eaea-4b6d-9c3a-2b7d5e1a9f04
+status: test
+description: Intermediate correlation - 10 or more failed logons for one account from one source within 10 minutes.
+references:
+    - https://attack.mitre.org/techniques/T1110/001/
+author: Mitigating-attack
+date: 2026/12/09
+correlation:
+    type: event_count
+    rules:
+        - failed_logon
+    group-by:
+        - TargetUserName
+        - IpAddress
+    timespan: 10m
+    condition:
+        gte: 10
+level: medium
+tags:
+    - attack.credential-access
+    - attack.t1110.001
+---
+title: Brute Force Logon Succeeded (Windows)
+id: cc4174a4-8986-4427-be24-fae7581ce277
+status: test
+description: |
+    Detects many failed logons for one account followed by a successful logon
+    from the same source address within 10 minutes. Implements Rule 1 of
+    rules/windows.md in the soc-siem-fundamentals repository. The success is
+    what separates an attack from a forgotten password.
+references:
+    - https://attack.mitre.org/techniques/T1110/001/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/main/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+correlation:
+    type: temporal_ordered
+    rules:
+        - brute_force_failures
+        - successful_logon
+    group-by:
+        - TargetUserName
+        - IpAddress
+    timespan: 10m
+    condition:
+        gte: 2
+level: high
+tags:
+    - attack.credential-access
+    - attack.t1110.001
+falsepositives:
+    - A user mistyping repeatedly then remembering the password
+    - A helpdesk technician testing a reset password
+    - Check whether the success came from the user's usual device and location

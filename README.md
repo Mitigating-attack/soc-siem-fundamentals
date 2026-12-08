@@ -10,7 +10,7 @@ A vendor-neutral training series that teaches security operations from zero — 
 
 ## How to use this repo
 
-Read the guides in order — each builds on the previous one. Then work through the rule packs: every rule is explained (what it detects, why it matters, the log source and fields, its MITRE ATT&CK mapping, and its false positives), with a worked Sigma-style example per pack (full Sigma conversions coming).
+Start with the [**learning path**](guides/start-here.md) — it orders the guides and packs, sets a practice step after each one, and shows how the sister repo fits. Then read the guides in order (each builds on the previous one) and work through the rule packs: every rule is explained (what it detects, why it matters, the log source and fields, its MITRE ATT&CK mapping, and its false positives). Machine-readable [Sigma conversions](sigma/) are available for the Windows pack (Rules 1–10), with more packs in progress.
 
 ## The guides
 
@@ -25,7 +25,7 @@ Read the guides in order — each builds on the previous one. Then work through 
 | 07 | [Detection Rules Explained](guides/07-detection-rules-explained.md) | Rule anatomy and types, the rule lifecycle, false positives and tuning. |
 | 08 | [Analytical Rules & Use Cases](guides/08-analytical-rules-and-use-cases.md) | Use cases, cross-platform rule naming, default vs custom rules, fine-tuning. |
 
-## The rule packs — 107 explained detections
+## The rule packs — 122 explained detections
 
 | Pack | Rules | Highlights |
 |------|-------|------------|
@@ -37,6 +37,15 @@ Read the guides in order — each builds on the previous one. Then work through 
 | [Microsoft Azure](rules/azure.md) | 12 | Role assignments, Key Vault access, crypto mining, Run Command |
 | [Active Directory](rules/active-directory.md) | 14 | Kerberoasting, golden ticket, DCSync, DCShadow, NTLM relay |
 | [Web Application](rules/web-application.md) | 15 | Account takeover, session hijacking, bulk data access, payment anomalies |
+| [Email & Phishing](rules/email-phishing.md) | 15 | SPF/DKIM/DMARC, lookalike domains, BEC, credential harvesting, mailbox forwarding |
+
+## Sigma conversions
+
+[`sigma/`](sigma/) holds machine-readable Sigma versions of the explained rules — currently the **Windows pack, Rules 1–10** (including three correlation rules for brute-force-success, password spraying, and backdoor accounts). Convert them to Splunk, Microsoft XDR/Sentinel, Elastic, or another SIEM with `sigma-cli`; read [`sigma/README.md`](sigma/README.md) for pipelines, correlation support, and the tuning checklist. Contributions for the remaining packs are open — see the "conversion" issues.
+
+## Learning path
+
+New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): a five-phase roadmap (foundations → data plumbing → detection craft → 122 rule-pack detections → Sigma + interview practice) with a practice step after every guide and pack, a realistic weekly cadence, and readiness checks. Honest scope: it builds demonstrable skill; it does not promise anyone a job.
 
 ## Companion material
 

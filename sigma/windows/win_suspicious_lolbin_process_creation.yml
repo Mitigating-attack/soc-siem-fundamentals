@@ -1,0 +1,67 @@
+title: Suspicious LOLBin Process Creation (Windows)
+id: f383170d-8823-4ae5-9596-33dcbbff673f
+status: test
+description: |
+    Detects a living-off-the-land binary (rundll32, mshta, regsvr32, certutil,
+    wscript, cscript, msiexec, installutil, regasm, regsvcs) started with
+    suspicious arguments or from an unusual parent such as an Office
+    application or a browser. Implements Rule 5 of rules/windows.md.
+    Requires Sysmon Event ID 1 or Security 4688 with command-line auditing.
+references:
+    - https://attack.mitre.org/techniques/T1218/
+    - https://attack.mitre.org/techniques/T1059/001/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/main/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    category: process_creation
+detection:
+    selection_img:
+        Image|endswith:
+            - '\rundll32.exe'
+            - '\mshta.exe'
+            - '\regsvr32.exe'
+            - '\certutil.exe'
+            - '\wscript.exe'
+            - '\cscript.exe'
+            - '\msiexec.exe'
+            - '\installutil.exe'
+            - '\regasm.exe'
+            - '\regsvcs.exe'
+    selection_args:
+        CommandLine|contains:
+            - 'http'
+            - 'javascript:'
+            - 'vbscript:'
+            - '/i:'
+            - '-urlcache'
+            - '-decode'
+            - 'AppData'
+            - 'Temp'
+            - 'ProgramData'
+            - 'Users\Public'
+    selection_parent:
+        ParentImage|endswith:
+            - '\winword.exe'
+            - '\excel.exe'
+            - '\powerpnt.exe'
+            - '\outlook.exe'
+            - '\chrome.exe'
+            - '\firefox.exe'
+            - '\msedge.exe'
+    condition: selection_img and (selection_args or selection_parent)
+fields:
+    - Image
+    - CommandLine
+    - ParentImage
+    - User
+    - Hashes
+level: high
+tags:
+    - attack.t1218
+    - attack.execution
+    - attack.t1059.001
+falsepositives:
+    - IT tools and installers use the same binaries
+    - The rule keys on arguments and parent process, not the binary name alone - tune both lists to your environment

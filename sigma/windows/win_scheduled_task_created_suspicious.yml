@@ -1,0 +1,45 @@
+title: Scheduled Task Created With Suspicious Command (Windows)
+id: 4ad02fc5-ed34-4a33-873a-585b0364693b
+status: test
+description: |
+    Detects a scheduled task being created or updated (4698 / 4702) whose
+    command runs a script or binary from a temp/user-writable folder or a
+    scripting interpreter. Implements Rule 9 of rules/windows.md.
+references:
+    - https://attack.mitre.org/techniques/T1053/005/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/main/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID:
+            - 4698
+            - 4702
+    selection_cmd:
+        TaskContent|contains:
+            - 'AppData'
+            - 'Temp'
+            - 'ProgramData'
+            - 'Users\Public'
+            - 'powershell'
+            - 'wscript'
+            - 'cscript'
+            - 'mshta'
+            - 'rundll32'
+            - 'http'
+    condition: selection and selection_cmd
+fields:
+    - TaskName
+    - TaskContent
+    - SubjectUserName
+level: high
+tags:
+    - attack.persistence
+    - attack.execution
+    - attack.t1053.005
+falsepositives:
+    - Applications and IT automation create tasks routinely
+    - Focus on tasks created by users who do not normally create them and on commands outside approved software paths

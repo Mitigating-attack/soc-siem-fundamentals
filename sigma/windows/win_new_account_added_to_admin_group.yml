@@ -1,0 +1,82 @@
+title: User Account Created
+name: account_created
+id: 2a8396eb-43ac-4158-ba13-307fccf1f1d3
+status: test
+description: Base rule for backdoor-account correlation - user account created (Event ID 4720).
+references:
+    - https://attack.mitre.org/techniques/T1136/001/
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4720
+    condition: selection
+level: informational
+tags:
+    - attack.persistence
+    - attack.t1136.001
+---
+title: Member Added To Privileged Group
+name: added_to_privileged_group
+id: bced115d-a9a6-4c9c-a995-4869371cfaa2
+status: test
+description: Base rule for backdoor-account correlation - member added to a security-enabled group (4732 local / 4728 global / 4756 universal). Narrow TargetSid or group name to Administrators/Domain Admins in your SIEM field mapping.
+references:
+    - https://attack.mitre.org/techniques/T1136/001/
+    - https://attack.mitre.org/techniques/T1098/
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID:
+            - 4732
+            - 4728
+            - 4756
+    condition: selection
+level: informational
+tags:
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.t1136.001
+    - attack.t1098
+---
+title: New Account Created And Added To Admin Group (Windows)
+id: e0c07622-d5da-4805-86ee-e21112804e22
+status: test
+description: |
+    Detects a new account being created and then added to a privileged group
+    within one hour - the classic backdoor account. Implements Rule 10 of
+    rules/windows.md. Correlates on the target account name; confirm the
+    group is privileged (Administrators, Domain Admins, Enterprise Admins)
+    in your SIEM enrichment before paging.
+references:
+    - https://attack.mitre.org/techniques/T1136/001/
+    - https://attack.mitre.org/techniques/T1098/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/main/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+correlation:
+    type: temporal_ordered
+    rules:
+        - account_created
+        - added_to_privileged_group
+    group-by:
+        - TargetUserName
+    timespan: 1h
+    condition:
+        gte: 2
+level: critical
+tags:
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.t1136.001
+    - attack.t1098
+falsepositives:
+    - Legitimate onboarding of new employees and IT staff
+    - Correlate with HR/ticketing data where possible and alert on accounts created outside business hours or by non-IT users

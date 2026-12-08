@@ -1,0 +1,35 @@
+title: Logon With Special Privileges Assigned (Windows)
+id: 126da5e6-5532-4ba0-b767-c8a1e5292c93
+status: test
+description: |
+    Detects a logon granted special privileges (Event ID 4672) such as debug,
+    backup or impersonation rights. Implements Rule 4 of rules/windows.md.
+    Most useful when the account is not a known administrator, or when the
+    source address is first-seen for that account - apply those filters in
+    your SIEM enrichment layer.
+references:
+    - https://attack.mitre.org/techniques/T1078/002/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/main/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4672
+    filter_system:
+        SubjectUserName: SYSTEM
+    condition: selection and not filter_system
+fields:
+    - SubjectUserName
+    - PrivilegeList
+    - IpAddress
+level: medium
+tags:
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.t1078.002
+falsepositives:
+    - Legitimate administrator and service logons - this event fires constantly for admins
+    - Filter to non-admin accounts or alert only on first-seen source addresses

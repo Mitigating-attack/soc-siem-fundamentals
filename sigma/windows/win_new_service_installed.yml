@@ -1,0 +1,42 @@
+title: New Service Installed From User-Writable Path (Windows)
+id: 2a925d87-c3cc-4958-b65b-cee4bb0689ce
+status: test
+description: |
+    Detects a service being installed (Security 4697 / System 7045) whose
+    binary lives in a user-writable folder - a classic persistence method
+    that survives reboots. Implements Rule 8 of rules/windows.md.
+references:
+    - https://attack.mitre.org/techniques/T1543/003/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/main/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: security
+detection:
+    selection_4697:
+        EventID: 4697
+    selection_7045:
+        EventID: 7045
+    selection_path:
+        ServiceFileName|contains:
+            - 'AppData'
+            - 'Temp'
+            - 'ProgramData'
+            - 'Users\Public'
+            - 'Users\Default'
+    condition: (selection_4697 or selection_7045) and selection_path
+fields:
+    - ServiceName
+    - ServiceFileName
+    - ServiceType
+    - ServiceStartType
+    - SubjectUserName
+level: high
+tags:
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.t1543.003
+falsepositives:
+    - Software installs, Windows updates and IT tools create services constantly
+    - This rule narrows to user-writable binary paths - also alert on random-looking service names outside change windows

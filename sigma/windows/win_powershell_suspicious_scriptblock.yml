@@ -1,0 +1,43 @@
+title: Suspicious PowerShell Script Block (Windows)
+id: cff4a3d8-55ad-4096-9486-d4be4a1ba145
+status: test
+description: |
+    Detects PowerShell script blocks (Event ID 4104) containing download,
+    encoding or dynamic-execution indicators. Implements Rule 6 of
+    rules/windows.md. Script-block logging records the actual code even
+    when it is encoded or built at runtime; it must be enabled via policy.
+references:
+    - https://attack.mitre.org/techniques/T1059/001/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/main/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: powershell
+detection:
+    selection:
+        EventID: 4104
+        ScriptBlockText|contains:
+            - 'Invoke-Expression'
+            - 'IEX'
+            - 'DownloadString'
+            - 'DownloadFile'
+            - 'FromBase64String'
+            - '-EncodedCommand'
+            - 'Net.WebClient'
+            - 'Invoke-WebRequest'
+            - 'Invoke-RestMethod'
+            - 'Start-Process'
+            - 'Hidden'
+    condition: selection
+fields:
+    - ScriptBlockText
+    - UserId
+    - Path
+level: high
+tags:
+    - attack.execution
+    - attack.t1059.001
+falsepositives:
+    - Administrators' own automation scripts
+    - Baseline approved scripts and alert on first-seen script content or on scripts launched by Word, Excel or Outlook (join with process-creation telemetry)

@@ -1,0 +1,46 @@
+title: LSASS Process Access (Windows)
+id: 8c3446b1-5acd-4696-a1e4-12bb7684d331
+status: test
+description: |
+    Detects a process opening LSASS with memory-read access (Sysmon Event
+    ID 10), the step every credential-dumping tool must take to steal
+    passwords, hashes and Kerberos tickets from memory. Implements Rule 7
+    of rules/windows.md.
+references:
+    - https://attack.mitre.org/techniques/T1003/001/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/main/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    category: process_access
+detection:
+    selection:
+        TargetImage|endswith: '\lsass.exe'
+        GrantedAccess:
+            - '0x1010'
+            - '0x1410'
+            - '0x1438'
+            - '0x143a'
+            - '0x147a'
+            - '0x1fffff'
+    filter_system:
+        SourceImage|endswith:
+            - '\csrss.exe'
+            - '\wininit.exe'
+            - '\services.exe'
+            - '\lsaiso.exe'
+    condition: selection and not filter_system
+fields:
+    - SourceImage
+    - TargetImage
+    - GrantedAccess
+    - CallTrace
+    - User
+level: critical
+tags:
+    - attack.credential-access
+    - attack.t1003.001
+falsepositives:
+    - Antivirus, EDR agents and credential managers legitimately read LSASS
+    - Allowlist known security products by signed image path and hash
