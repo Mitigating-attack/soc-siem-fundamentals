@@ -178,7 +178,7 @@ In one line: CTM manages keys, certificates and secrets as first-class objects, 
 
 ### Keys and versions
 
-The central object is the **key**: symmetric (e.g. AES) and asymmetric pairs (e.g. RSA, elliptic-curve) (verify current algorithms). A key is a named object with a lifecycle, not a blob. **Versions** let material change under a stable name: rotation creates a new version for new encryptions while older versions decrypt existing data until deactivated and destroyed. Meridian Pay's Oracle TDE master key is one such versioned CTM object.
+The central object is the **key**: symmetric (e.g. AES) and asymmetric pairs (e.g. RSA, elliptic-curve) (verify current algorithms). A key is a named object with a lifecycle, not a blob. **Versions** let material change under a stable name: rotation creates a new version for new encryptions while older versions decrypt existing data until deactivated and destroyed. Meridian Pay's Oracle TDE master key is a CTM object under the same lifecycle — with the database-driven rotation shape described in the worked example below.
 
 Key attributes are where security is actually decided. The important ones (verify current names and semantics):
 
@@ -279,6 +279,27 @@ Certificates are not permanent. Each one lives through the same five stages:
 5. **Renew.** Renewal is rotation done late — issue and install a fresh certificate, update the registration, re-test. The mechanics are the same; only the urgency differs.
 
 Revocation sits beside this flow: if a client host is compromised, its registration and certificate are revoked immediately (§6), without waiting for expiry.
+
+### Worked example: inspect, renew, and require client certificates
+
+You can inspect any interface's server certificate from any client host — no CTM login needed:
+
+```bash
+# KMIP interface certificate (repeat for 443 and the NAE port 9000)
+openssl s_client -connect ctm.lab:5696 -servername ctm.lab </dev/null 2>/dev/null \
+  | openssl x509 -noout -subject -issuer -enddate
+```
+
+Renewal and hardening, in order:
+
+1. **Generate a CSR** for the KMIP interface and have it signed by the enterprise CA (GUI path or `ksctl` subcommand — verify current).
+2. **Install** the signed certificate and the trusted-CA chain on the interface (Admin → Interfaces), on every cluster node.
+3. **Set the interface mode** to require a client certificate (mode names verify current — e.g. a `tls-cert-pw-opt`-style mode verifies the client certificate and takes the username from it).
+4. **Negative test:** connect *without* a client certificate and expect a handshake failure:
+   `openssl s_client -connect ctm.lab:5696 -servername ctm.lab` → handshake alert, no KMIP conversation.
+5. **Positive test:** connect *with* one and expect success:
+   `openssl s_client -connect ctm.lab:5696 -servername ctm.lab -cert client.pem -key client.key -CAfile ctm-ca.pem`
+6. **Expiry watch:** loop step 0 over every interface on every node and alert at 30/14/7 days to expiry. The Sunday 02:00 failure below is what this loop exists to prevent.
 
 ### Worked failure: the KMIP certificate that expired on Sunday at 02:00
 
@@ -385,7 +406,25 @@ Meridian Pay's backup software on `SRV-BACKUP01` (10.0.5.23) needs a backup-encr
 
 **Failure branch — the unregistered client.** A host presenting an unrecognised certificate — a rebuilt server with a stale certificate, or an intruder — is rejected: no key operation executes, and the rejection is recorded. One rejection after a rebuild is an operations ticket; repeated rejections from an unexpected source are a detection. Because every legitimate client is named in advance, "unknown client" is a meaningful alarm, not noise.
 
-Note precisely what does and does not happen. No key is ever **stored at rest** on `SRV-BACKUP01` — no key file lands on its disk, and no shared password authenticates the service. But during each job, the DEK *is* present in the host's memory (step 7); that is how local backup encryption works. The honest claim is therefore: **no backup keys stored at rest on the host; a DEK is present in memory only during a job.** That distinction decides incident triage — an attacker present on the host *during* a job could scrape the in-memory DEK, so the incident window must always be compared against the backup job schedule (guide 03, UC9). Revoking this registration cuts off this host alone.
+Note precisely what does and does not happen. No key is ever **stored at rest** on `SRV-BACKUP01` — no key file lands on its disk, and no shared password authenticates the service. But during each job, the DEK *is* present in the host's memory (step 7); that is how local backup encryption works. > **The precise claim (used across this series):** no backup keys stored at rest on the host; a DEK is present in memory only during a job. That distinction decides incident triage — an attacker present on the host *during* a job could scrape the in-memory DEK, so the incident window must always be compared against the backup job schedule (guide 03, UC9). Revoking this registration cuts off this host alone.
+
+### Lab: KMIP client onboarding you can watch in the logs
+
+1. In CTM, create a **registration token** and a client profile for the lab client (mechanics verify current).
+2. Enrol the client: generate a key pair and CSR, obtain the client certificate from CTM's local CA or your enterprise CA, and register the client (§6).
+3. Drive it with PyKMIP (vendor-neutral). A minimal `pykmip.conf`:
+
+```ini
+[client]
+host=ctm.lab
+port=5696
+certfile=client.pem
+keyfile=client.key
+ca_certs=ctm-ca.pem
+```
+
+Then run the lifecycle: `create → get_attributes → activate → get → destroy`.
+4. Open CTM's audit records side by side with the client output. You will see `Get Attributes` (metadata only — custody unchanged) and `Get` (material handed over — custody changed) as **separate events**. That visible difference is the whole basis of the alerting distinction in §8: baseline `Get` against the job schedule, and treat broad `Locate` + `Get Attributes` sweeps as reconnaissance.
 
 ### Typical clients
 
@@ -416,7 +455,7 @@ In one line: the REST API lets programs — not people clicking screens — ask 
 
 ### What a REST API call is, in plain words
 
-Imagine ordering at a counter. You walk up, state what you want, and the counter gives you a **token number**. When your number is called, you show the token, collect your order, and leave. The counter does not remember your face; the token is what ties the request to you.
+Think of a visitor badge. Logging in gets you a **badge that expires in 5 minutes**. You show it at every door, and each door checks the badge, not your face. The catch: anyone holding your badge *is* you until it expires — so a token is not a harmless place-holder, it is your identity for its lifetime, and it has to be protected like one.
 
 A REST API call works the same way, between programs:
 
@@ -522,6 +561,45 @@ Response (abridged):
 ```
 This is the SOC's view of the same system: who touched which key, when, with what result (§11). An automation that can create keys must be matched by monitoring that can see it create keys.
 
+### Try it in a lab (Community Edition)
+
+The snippets above show shapes. This sequence runs end to end against a lab CTM (Community Edition or a trial node). Every path and field is **verify current** against your version's embedded API guide before you rely on it; the flow — login, create, list, version, audit, refresh, revoke — is the durable part.
+
+```bash
+# 1. Log in; keep tokens in environment variables, never in shell history files
+RESP=$(curl -s --cacert ctm-ca.pem -X POST https://ctm.lab/api/v1/auth/tokens/ \
+  -H 'Content-Type: application/json' \
+  -d '{"grant_type":"password","username":"lab-admin","password":"…"}')
+JWT=$(echo "$RESP" | jq -r .jwt)
+REFRESH=$(echo "$RESP" | jq -r .refresh_token)
+
+# 2. Create a key (corrected field shape: unexportable, integer usageMask 12 = Encrypt+Decrypt)
+curl -s --cacert ctm-ca.pem -X POST https://ctm.lab/api/v1/vault/keys2/ \
+  -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' \
+  -d '{"name":"lab-dek-01","algorithm":"aes","size":256,"unexportable":true,"usageMask":12}'
+
+# 3. List it back
+curl -s --cacert ctm-ca.pem "https://ctm.lab/api/v1/vault/keys2/?name=lab-dek-01" \
+  -H "Authorization: Bearer $JWT"
+
+# 4. Create a new version (versions sub-resource; path verify current)
+curl -s --cacert ctm-ca.pem -X POST https://ctm.lab/api/v1/vault/keys2/<id>/versions \
+  -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' -d '{}'
+
+# 5. Query audit records for the last 10 minutes and find your own calls
+curl -s --cacert ctm-ca.pem "https://ctm.lab/api/v1/audit/records?..." \
+  -H "Authorization: Bearer $JWT"   # filters verify current
+
+# 6. After the API token expires (~300 s), refresh it
+curl -s --cacert ctm-ca.pem -X POST https://ctm.lab/api/v1/auth/tokens/ \
+  -H 'Content-Type: application/json' \
+  -d "{\"grant_type\":\"refresh_token\",\"refresh_token\":\"$REFRESH\"}"
+
+# 7. Revoke the refresh token when done (endpoint verify current)
+```
+
+Safety notes: never use `-k` (it disables the certificate check that proves you reached the real CTM); keep tokens in environment variables and out of shell history, scripts and tickets; run this only against a lab node, with a lab-only account. Step 5 is the point of the exercise: your own create/version calls appearing in the audit records is what detection D2 (guide 04) is built on.
+
 ### REST vs KMIP vs PKCS#11: which integration, when?
 
 | | REST API | KMIP | PKCS#11 / SDK to HSM |
@@ -568,7 +646,7 @@ File, permissions and encryption are identical in both attempts; only the proces
 
 - **Protects:** cloud KMS and SaaS keys.
 - **Hooks in:** CTM connects to cloud accounts, one console across clouds/regions (verify current support).
-- **Key held where:** **BYOK** — your material (CTM/HSM) imported into cloud KMS; **HYOK/external** — the cloud calls out to your infrastructure for **key wrap/unwrap operations**; key material never resides in cloud, while data-plane encryption runs locally in the cloud under unwrapped DEKs (often cached) (verify current per provider). The dependency therefore sits on unwrap operations and cache misses, not on every data encryption. Native cloud keys can also be lifecycle-managed.
+- **Key held where:** **BYOK** — your material (CTM/HSM) imported into cloud KMS; **HYOK/external** — the key stays home and the cloud phones you each time it needs to unlock a data key (**key wrap/unwrap operations**); key material never resides in cloud, while data-plane encryption runs locally in the cloud under unwrapped DEKs (often cached) (verify current per provider). BYOK, by contrast: you make the key and hand the cloud a copy to hold. The dependency therefore sits on unwrap operations and cache misses, not on every data encryption. Native cloud keys can also be lifecycle-managed.
 - **Logs:** CTM records plus provider audit logs — correlate both (UC5).
 
 ### 9.3 Database protection: Key Agents and EKM

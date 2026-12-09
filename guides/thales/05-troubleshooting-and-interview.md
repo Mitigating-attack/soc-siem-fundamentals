@@ -59,7 +59,14 @@
 
 - **Symptom:** previously working service accounts are denied key use after a platform upgrade or policy migration; applications fail with authorisation errors while authentication succeeds.
   - *Example errors (illustrative):* KMIP result reason `Permission Denied` (standard KMIP enumeration — an authorisation refusal); key-manager authorisation-denial wording in the audit record (verify current); session/login permission errors on the PKCS#11 path. Match the error shape to the cause: a grant problem produces authorisation refusals, not key-attribute errors.
-  - *Not this failure:* PKCS#11 `CKR_KEY_FUNCTION_NOT_PERMITTED` means the **key's own usage attributes** forbid the operation (e.g. a sign-only key asked to decrypt). If you see that code, the cause is a narrowed usage mask or the wrong key — a usage-policy scenario, not a dropped grant. Chasing role mappings for that code wastes the window; chasing key attributes for `Permission Denied` wastes it the other way.
+  - *Not this failure:* read the error before chasing causes:
+
+    | Error | Means | Chase |
+    |---|---|---|
+    | `Permission Denied` | Who you are can't do this (grant/role missing) | Role mappings, group membership, domain scope |
+    | `CKR_KEY_FUNCTION_NOT_PERMITTED` | This key can't do this (its usage attributes forbid it — e.g. a sign-only key asked to decrypt) | Usage mask, wrong key selected |
+
+    Chasing role mappings for the second code wastes the window; chasing key attributes for the first wastes it the other way.
 - **Likely causes:** role/group remapping dropped the grant; policy re-scoped to another domain; upstream group change. (Separate sub-case: usage-mask/policy narrowed the operations a key allows — that one surfaces as `CKR_KEY_FUNCTION_NOT_PERMITTED`.)
 - **Confirm:** diff effective permissions against the pre-change export (guide 04 §7); read the denial reason in the audit record; verify group membership.
 - **Fix:** re-grant minimum rights via change control; fix the role mapping; add the account/key pair to post-upgrade smoke tests.
@@ -196,9 +203,9 @@ Here, the audit log shows one registered web-tier host (203.0.113.20) failing ev
 
 You now know how the estate fails. Part B turns that knowledge into interview answers.
 
-## Part B. Interview bank: 32 questions in three tiers
+## Part B. Interview bank: 42 questions in three tiers
 
-Answer aloud before reading each model answer — they are gists, not scripts. **Final count: 32 questions** (Q1–Q32) — Q31–Q32 cover upgrades and rollback; depth elsewhere was added by upgrading existing answers (notably Q1, Q7, Q14, Q19 and Q22). Deeper practice: the [SOC Interview Playbook](https://github.com/Mitigating-attack/soc-interview-playbook).
+Answer aloud before reading each model answer — they are gists, not scripts. **Final count: 42 questions** (Q1–Q42) — Q31–Q32 cover upgrades and rollback, Q33–Q42 add mTLS, KMIP log literacy, key biography, BYOK key-state incidents, stolen client certificates, custody proof, KCV/TR-31, audit-log exhaustion, quantum readiness and the TDE rotation companion. Deeper practice: the [SOC Interview Playbook](https://github.com/Mitigating-attack/soc-interview-playbook).
 
 ### Tier 1 — Fundamentals (Q1–Q10)
 
@@ -333,6 +340,36 @@ Model answer: Prepare first: release notes, compatibility matrix for every conne
 **Q32. Mid-upgrade, key access breaks. Roll back or push forward — how do you decide?**
 Model answer: Decide against the criteria written before the window, not against hope. First localise with the checklist: is it one layer (a dropped grant, an expired certificate, a version pairing) with a known fix? Then forward-fix under the change record — rollback has its own cost. Is key access itself broken with the cause unknown, or replication not converging? Then roll back early: generically that means restoring the pre-upgrade backup per the vendor procedure and reconciling keys/policies created since the backup point — which is why the decision point sits early, before production writes much new state onto a half-upgraded cluster. For HSM firmware, assume downgrade may be restricted: the decision is usually forward-fix on the upgraded member while the other HA member carries production. Either way, state the evidence, the trigger met, and who authorised the call.
 *What the interviewer is really testing:* rollback as a pre-planned, evidence-triggered decision — and knowing rollback is a restore with reconciliation, not an undo button.
+
+**Q33. Explain TLS vs mutual TLS, and why does a key manager need mTLS?** (Tier 1)
+Model answer: TLS: the server proves its identity and the channel is encrypted. mTLS: the client also proves possession of its private key. Encryption alone doesn't stop an unknown host from *asking* for keys over an encrypted connection. The certificate is public; the private key is the secret. Identity first, then authorisation (groups and policy decide what that identity may do).
+
+**Q34. In KMIP logs, what's the difference between `Get` and `Get Attributes`, and why does it matter for alerting?** (Tier 1/2)
+Model answer: `Get` hands over key material — custody changes. `Get Attributes` returns metadata only — verification or reconnaissance. Treating them as one event over-alerts on routine checks and understates real retrieval. Baseline `Get` against the job schedule; a broad `Locate` plus `Get Attributes` sweep from one client looks like mapping the estate.
+
+**Q35. An auditor asks for the full biography of one key. What do you produce?** (Tier 1/2)
+Model answer: Generation record (ceremony, who, where); state transitions with timestamps (SP 800-57 states); every use by identity from manager and HSM audit; attribute and policy changes; destruction certificate and retention justification. If any piece is missing, say so — that gap *is* the finding.
+
+**Q36. A cloud admin disabled the BYOK key at 14:00. Which logs show it, and would our rules catch it?** (Tier 3)
+Model answer: The cloud audit log — `DisableKey`/`ScheduleKeyDeletion` on AWS, the Key Vault key-state operations on Azure. Access-focused detections (this repo's SOC-AZ-002) cover access and policy changes, not key-state changes: a named gap needing its own rule. Correlate with CCKM records — was it done from the manager or directly in the console? Impact: workloads fail to decrypt as data keys need unwrapping. First move: re-enable under change control, then investigate the identity.
+
+**Q37. A KMIP client certificate is stolen but the host looks clean. What do you do?** (Tier 3)
+Model answer: Revoke that client's registration and certificate — other clients are unaffected. Pull its `Get`/`Locate` history and look for activity from unexpected source IPs. Rotate the keys it could reach, and re-encrypt where material was retrieved. Check for attribute or exportability changes it made. Re-issue with a new key pair, and find out how the private key leaked.
+
+**Q38. How would you prove to an auditor that a TLS private key never left the HSM?** (Tier 2)
+Model answer: Key attributes — `CKA_LOCAL=true` (generated on the token), `CKA_NEVER_EXTRACTABLE=true`, `CKA_ALWAYS_SENSITIVE=true` — plus the generation ceremony record, partition policy forbidding wrapping/cloning outside the domain, and an audit log showing no wrap or export. Caveat: an imported key can never make this claim; `CKA_NEVER_EXTRACTABLE` stays false forever.
+
+**Q39. What's a key check value, and what's TR-31 for?** (Tier 2, payments)
+Model answer: A KCV is a short fingerprint — encrypt zeros under the key, keep the first 6 hex digits — confirming a component or key was entered correctly without revealing it; custodians and the counterparty compare KCVs. TR-31 (now ANSI X9.143) binds a key's permitted use to it cryptographically, so a PIN key cannot be misused as a data key. Ceremonies use split knowledge: no one ever holds a full key.
+
+**Q40. The HSM audit log is nearly full and the SIEM stopped receiving events. What are the risks and what do you do?** (Tier 3)
+Model answer: Silence is the first finding (F10). A full log either stops recording or stops the HSM, depending on configuration — know which behaviour yours has before it happens. The Auditor role exports and archives the log and its integrity is verified. Record the blind window in the incident timeline, and check D3 for whether forwarding was disabled deliberately.
+
+**Q41. What does "quantum-ready" mean for HSMs and key management?** (Tier 2)
+Model answer: Harvest-now-decrypt-later threatens long-lived confidential data today. FIPS 203/204/205 are the replacement algorithms. Crypto-agility starts with a key inventory of RSA and ECC usage. "Quantum-ready" firmware is not the same as CMVP-validated PQC — check the certificate. Symmetric keys (AES-256) are largely fine; asymmetric key exchange is the priority.
+
+**Q42. How does TDE master-key rotation actually happen for Oracle or SQL Server with an external key manager?** (Tier 3 — the Q22 companion)
+Model answer: The database runs the rekey command, which creates a new master-key object externally; DEKs are re-wrapped and data is not re-encrypted; the old master key stays available for backups. Test a restart against the new key in non-production first, and watch the manager's records for the new-key creation and unwrap events. (Full walk-through: Q22.)
 
 ## Part C. Tell it as a story: two STAR practice scenarios
 

@@ -29,7 +29,7 @@ A note on vocabulary used in every card: **DEK** (data-encryption key) encrypts 
 | Key wrapping | DEKs stored wrapped | Master key in CTM/HSM unwraps them |
 | Rotation | Re-wrap DEKs under new master version | New version created in CTM |
 
-**Where keys live.** DEKs: in the database, wrapped. Master/KEK: in CTM, anchored in the HSM root of trust — Meridian Pay's Oracle master key is the versioned CTM object `meridian-tde-master` (guide 02 §5, §7), the same name the SOC sees in CTM records and alerts. Root: Luna HSM 7 (CMVP certificate #4684, Thales Luna K7 Cryptographic Module, FIPS 140-3 Level 3 — verify current firmware on the certificate) protecting CTM's master key.
+**Where keys live.** DEKs: in the database, wrapped. Master/KEK: in CTM, anchored in the HSM root of trust — Meridian Pay's Oracle master key is the CTM object `meridian-tde-master` (guide 02 §5, §7) — rotated by database-initiated rekey, which creates a new key object — the same name the SOC sees in CTM records and alerts. Root: Luna HSM 7 (CMVP certificate #4684, Thales Luna K7 Cryptographic Module, FIPS 140-3 Level 3 — verify current firmware on the certificate) protecting CTM's master key.
 
 **How Thales fits.** Database key-agent / application key-management integration for Oracle TDE and SQL Server Extensible Key Management (EKM), with CTM as the external key store (verify current product names and supported database versions). The database host registers as a CTM client with its own certificate (guide 02 §6), so each database's key access is individually attributable and revocable.
 
@@ -163,6 +163,19 @@ A note on vocabulary used in every card: **DEK** (data-encryption key) encrypts 
 
 **Failure mode.** The imported key is disabled in the cloud — by error, a compromised cloud admin, or an uncancelled deletion schedule: workloads fail to decrypt, and cloud audit shows the key-state change. Note the detection gap honestly: this repo's [Azure Key Vault detection (SOC-AZ-002)](../../rules/azure.md) detects Key Vault secret/key/certificate *access* and access-policy writes; key **disable and schedule-deletion operations are not in its operation list**, so SOC-AZ-002 alone will not catch this failure mode. Cover key-state operations with a dedicated rule (or extend SOC-AZ-002's operation list), and correlate cloud-side changes with CCKM records to judge intent.
 
+**Worked example: BYOK into AWS, and the logs that catch "key disabled".**
+
+```bash
+aws kms create-key --origin EXTERNAL
+aws kms get-parameters-for-import --key-id <id> \
+  --wrapping-algorithm RSAES_OAEP_SHA_256 --wrapping-key-spec RSA_4096
+# Wrap the key material in CTM/HSM under the returned wrapping key, then:
+aws kms import-key-material --key-id <id> --encrypted-key-material fileb://wrapped.bin \
+  --import-token fileb://token.bin
+```
+
+The CloudTrail events to alert on are the key-state family: `ImportKeyMaterial`, `DisableKey`, `ScheduleKeyDeletion`, `DeleteImportedKeyMaterial` (plus `PutKeyPolicy`). On Azure the equivalents are the Key Vault diagnostic operation names for key disable/delete (verify current). This is exactly the gap named in the SOC angle below: access-focused detections (this repo's SOC-AZ-002) do not by themselves catch a key being disabled at 14:00 — key-state changes need their own rule.
+
 **SOC angle.** Watch both sides of the boundary. Cloud side: key import, disable, schedule-deletion and policy-change events in the provider audit log. This repo's [Azure Key Vault detection (SOC-AZ-002)](../../rules/azure.md) covers the access and access-policy part of that family (secret/key/certificate access, vault access-policy writes) — cite it for those events only, and treat key disable/delete-state operations as a named gap needing its own coverage (see Failure mode). CTM side: CCKM operations per cloud account, rotation failures, and (for HYOK) unwrap-call volume and failures — because unwraps call out to your infrastructure, a HYOK-side outage blocks new unwraps and cache misses, so its health is a SOC signal, not just an IT one.
 
 **Pitfalls.** (1) Believing BYOK means "the cloud can't see my key" — imported material operates inside the cloud KMS boundary; BYOK buys provenance and governance, not provider blindness. (2) HYOK without HA: your key infrastructure becomes a hard dependency for unwrap operations — every new unwrap and every cache miss waits on it, so an outage degrades into a cloud-data outage as caches drain. Size and monitor it as production infrastructure, not as an offline vault. (3) Forgetting exit: keys you cannot export from a cloud KMS can strand data; know each provider's export/destruction semantics before committing (verify current).
@@ -249,11 +262,27 @@ A note on vocabulary used in every card: **DEK** (data-encryption key) encrypts 
 
 > **Interview angle:** "Why a separate payment HSM?" — Payment crypto has specialised commands, key types (PIN, MAC, zone keys), TR-31 key-block rules and PCI PIN/HSM certification. A general-purpose HSM does not speak that language, and mixing estates drags the whole environment into payment audit scope.
 
+**Worked example: reading a TR-31 header, and a component ceremony with KCVs.**
+
+A TR-31 key block carries its permitted use in a cryptographically bound header. Read it field by field (values illustrative — verify current against ANSI X9.143):
+
+| Field | Example | Means |
+|---|---|---|
+| Version ID | `D` | AES key block format |
+| Key usage | `P0` / `K0` / `B0` / `D0` | PIN encryption / key-encrypting key / base derivation key / data encryption |
+| Algorithm | `A` / `T` | AES / TDEA |
+| Mode of use | `E` / `D` / `B` / `N` | Encrypt only / decrypt only / both / neither (e.g. a KEK) |
+| Exportability | `E` / `N` / `S` | Exportable under a KEK / non-exportable / sensitive (exportable only in a trusted key block) |
+
+That binding is the control: a block marked usage `P0` (PIN) presented to a data-decrypt command is refused by the payment HSM — the key cannot be talked into a second job. (A conceptual PIN-translate step — PIN block in under one key, out under another, never in clear outside the device — is the daily work; vendor command codes are verify-current and deliberately not printed here.)
+
+**Three-component ZMK ceremony.** (1) Each of three custodians enters one key component and records its **key check value (KCV)** — encrypt a block of zeros under the component and keep the first 6 hex digits. The KCV proves correct entry without revealing the component. (2) The components combine into the ZMK; its KCV is read out and matched against the counterparty's KCV over a separate channel (a phone call between named officers). (3) The evidence pack records: custodians present, component KCVs, combined KCV, counterparty match, device serials, and the script hash. PIN auditors check exactly these rows — which is why KCVs are a common interview probe (guide 05).
+
 ## UC9. Backup encryption
 
 **The problem.** Meridian Pay backs up nightly to `SRV-BACKUP01` (10.0.5.23). Backups concentrate everything an attacker wants — databases, files, system images — in one place. Unencrypted backups turn a backup-host compromise into a full data breach. Encrypted backups with keys stored on the same host are only slightly better: the attacker takes the ciphertext and the key in the same visit.
 
-**The pattern.** Backup software encrypts backup data with backup keys obtained from the key manager over KMIP at job time. Keys are managed in CTM and **never stored at rest on the backup host** — no key file ever lands on its disk. Be precise about the one exception that physics imposes: because the backup software encrypts locally, the per-job DEK is retrieved over KMIP (`Get` returns the key material — guide 02 §8) and exists **in the backup host's memory for the duration of the job**, then is cleared. The defensible claim is: *no backup keys stored at rest on the host; a DEK is present in memory only during a job.* The backup host is a registered KMIP client with its own certificate; if the host is compromised, its registration is revoked and future key access stops — while triage must still ask whether the attacker was present during a job, when a DEK was in memory (see Failure mode).
+**The pattern.** Backup software encrypts backup data with backup keys obtained from the key manager over KMIP at job time. Keys are managed in CTM and **never stored at rest on the backup host** — no key file ever lands on its disk. Be precise about the one exception that physics imposes: because the backup software encrypts locally, the per-job DEK is retrieved over KMIP (`Get` returns the key material — guide 02 §8) and exists **in the backup host's memory for the duration of the job**, then is cleared. The defensible claim is the series' precise claim (guide 02 §8): *no backup keys stored at rest on the host; a DEK is present in memory only during a job.* The backup host is a registered KMIP client with its own certificate; if the host is compromised, its registration is revoked and future key access stops — while triage must still ask whether the attacker was present during a job, when a DEK was in memory (see Failure mode).
 
 **Where keys live.** Backup DEKs: generated/held via CTM, retrieved by the backup job at job time, present in `SRV-BACKUP01` memory only while the job runs, never stored at rest on the host. Backup KEKs: in CTM under HSM-anchored root. Backup data: encrypted on `SRV-BACKUP01` and replicated off-host.
 

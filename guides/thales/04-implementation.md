@@ -24,7 +24,12 @@ Phase 0 is a short, formal decision phase. Its output is a one-page architecture
 
 **Form factor: physical, virtual, cloud, or service?** (verify current). The choice follows where keys must be usable and who operates patching. Meridian Pay's cardholder databases are on premises, so its control plane starts on premises; its one public-cloud workload is served later through cloud key management.
 
-**Root of trust: internal or external hardware?** Anchoring the key manager's master keys in an external HSM (supported options verify current) makes them inherit the HSM's tamper response and FIPS boundary. Meridian Pay chooses an external HSM root of trust for its key manager and general-purpose PKI. Payment processing is **not** consolidated onto that tier: PIN and card processing stay on a separate payment HSM with its own host interface and audit scope (see §2). Keep two different "roots" separate in your head from here on: the key manager's root of trust (its master-key hierarchy, anchored in an online HSM partition it uses every day) and the PKI root CA key (offline, powered off outside ceremonies — §2).
+**Root of trust: internal or external hardware?** Anchoring the key manager's master keys in an external HSM (supported options verify current) makes them inherit the HSM's tamper response and FIPS boundary. Meridian Pay chooses an external HSM root of trust for its key manager and general-purpose PKI. Payment processing is **not** consolidated onto that tier: PIN and card processing stay on a separate payment HSM with its own host interface and audit scope (see §2). Keep two different "roots" separate in your head from here on:
+
+| Root | Where it lives | Used how often |
+|---|---|---|
+| Key-manager root of trust (master-key hierarchy anchor, `ctm-root`) | Online HSM partition | Every second — it anchors daily key operations |
+| PKI root CA key (`pki-root`) | Offline HSM, powered off in a safe | A few times a year, in ceremonies only (§2) |
 
 **Which FIPS level does which regulation require?** FIPS 140-3 Level 3 (identity-based authentication plus tamper response) is the common target for payment and PKI estates. Trace the requirement to a specific obligation (PCI DSS/PIN, PKI policy), and record the CMVP certificate number for the exact firmware you will run.
 
@@ -97,7 +102,7 @@ In prose: each site has one key-manager node and one online HSM; nodes cluster-r
 | `codesign` | Online HSM pair | Code-signing key | Yes — cloned |
 | `pki-root` | Offline root HSM only | PKI root CA key | **No** — powered off; backed up only to the backup HSM under ceremony |
 
-Two names you will *not* find as HSM partitions here, deliberately: there is no `db-tde` partition, because TDE master keys (e.g. `meridian-tde-master-v3`) are generated and versioned by the key manager under its HSM-anchored hierarchy (`ctm-root`) and served to databases through their EKM/PKCS#11 paths; and there is no nightly-backup partition, because backup keys are served by the key manager over KMIP. The *backup HSM* is a restore device, not a partition the backup job talks to. One more name *does* belong here: `pay-sign` is an online partition on this pair, because signing payment *files* is a general-purpose HSM job. What never belongs here is PIN cryptography — card PIN processing and PIN-block translation live on the separate payment HSM (guide 01 §10), a different device class.
+Two names you will *not* find as HSM partitions here, deliberately: there is no `db-tde` partition, because TDE master keys (e.g. `meridian-tde-master`, material version 3) live in the key manager under its HSM-anchored hierarchy (`ctm-root`) and are served to databases through their EKM/PKCS#11 paths; and there is no nightly-backup partition, because backup keys are served by the key manager over KMIP. The *backup HSM* is a restore device, not a partition the backup job talks to. One more name *does* belong here: `pay-sign` is an online partition on this pair, because signing payment *files* is a general-purpose HSM job. What never belongs here is PIN cryptography — card PIN processing and PIN-block translation live on the separate payment HSM (guide 01 §10), a different device class.
 
 **Who manages what (avoid a common overclaim).** Luna-resident keys (TLS, issuing-CA, code-signing) have their lifecycle managed through Luna tooling and partition roles — the key manager does not manage those keys' lifecycles. The key manager manages its own keys, clients and policies; its built-in local CA exists to issue client-registration certificates, and is not the enterprise PKI's manager. The enterprise PKI's root and issuing keys live in the HSM partitions above under PKI ceremonies (§4).
 
@@ -151,6 +156,17 @@ The Phase 1 exit criterion — "failover test passes" — is earned by this sequ
 8. **Document.** Record serials, firmware, partition inventory, cloning-domain custodians and failover timings in the runbook. *Exit:* an engineer who was not present could repeat the failover from the document alone.
 
 > **SOC angle:** join from Phase 2. Onboarding logs while engineers and change windows are open is cheap; retrofitting forwarding later costs another window and leaves an evidence gap.
+
+### Hands-on: Luna client, HA group, and proving "never left the HSM"
+
+Commands below are the shape of the work; exact subcommands are **verify current** against your Luna client version — pin the version you verified against in your build record ("commands verified against Luna client X.Y on <date>") and re-check on client upgrades.
+
+1. **NTLS trust exchange.** Copy the HSM server certificate to the client and register the client with the HSM (`vtl` / `lunacm` / lunash `client register` and `client assignPartition` family — verify current), assigning it to the partitions it may use.
+2. **See both members.** `lunacm slot list` (verify current) shows the HA members as slots.
+3. **Create the HA group** and add both members (`hagroup` subcommands — verify current), then synchronise so cloned partitions match.
+4. **Prove custody with attributes.** Generate a test key in a partition and inspect it:
+   `pkcs11-tool --module <Luna PKCS#11 library> --list-objects` — look for `never extractable`, `sensitive` and `local` flags on the generated key. Those three attributes, plus the ceremony record and a wrap-free audit log, are the evidence for "this key never left the HSM" (guide 05, interview bank).
+5. **Demonstrate per-host revocation.** Deregister one test client (or unassign its partition) and confirm that host loses access while the other keeps working — the per-host cut-off of guide 01 §2, shown rather than asserted.
 
 ## 3A. Implementing both products, step by step
 
@@ -211,6 +227,19 @@ Generic checklist (product-neutral; follow your vendor's procedure for commands)
 > **Common misconception:** "Ceremonies are theatre for auditors." The evidence pack is the least important output; the real one is that nobody can create, copy or destroy a crown-jewel key alone and unobserved.
 
 > **SOC angle:** ceremonies are D2's best false-positive control — an export matching a ceremony record is expected, one without is an incident. Keep the ceremony calendar as a SIEM lookup.
+
+### Ceremony script excerpt (what the evidence pack actually looks like)
+
+| Step | Operator | Witness | Expected output | Actual output | Hash/initials |
+|---|---|---|---|---|---|
+| 1. Verify HSM serials against asset record | CO-1 | Auditor | Serials match record | Match | ___ |
+| 2. Activate partition with M-of-N PED keys | CO-1..3 | Auditor | Partition active, quorum 3-of-5 | Active | ___ |
+| 3. Read request hash aloud; compare to approved script | CO-2 | CO-1 | Hash matches script v<hash> | Match | ___ |
+| 4. Sign issuing-CA certificate | CO-1 | All | Certificate issued, serial recorded | Serial ___ | ___ |
+| 5. Deactivate partition; power down to safe | CO-3 | Auditor | Partition inactive; seal number recorded | Seal ___ | ___ |
+| 6. File evidence pack; notify SOC of in-window root use | Auditor | — | Pack filed; SOC ticket ___ | Filed | ___ |
+
+Any deviation from "expected output" stops the ceremony — that sentence, plus the witness initials per row, is what turns a script into evidence (guide 05 Q19).
 
 ## 5. HA, backup, restore and disaster recovery
 
@@ -299,6 +328,21 @@ Plain-words version: upgrading the key manager is like renovating the office whi
 5. **Quorum holders present.** Schedule the window when the PED quorum holders (S-series) or the required officers (password variants) are physically available — firmware operations and any recovery path may need them, and a window that fails on absent people teaches the §5 drill lesson the expensive way.
 6. Upgrade HSM-A the same way; repeat the sync check and test signs on both members.
 7. **Rollback limits:** HSM firmware downgrade may be restricted or unsupported once upgraded (verify current for your model and target version). Plan the HSM upgrade as forward-only unless the vendor confirms a downgrade path in writing: the safety net is the HA member still on the old firmware plus the backup HSM, not a downgrade button.
+
+### Find your path first, and the change record
+
+**Step 0 — find your supported path.** Before touching a node, check the vendor's supported-upgrade-path table for your current version: moving between LTS lines (for example 2.11.x-LTS → 2.23.x-LTS) may require intermediate hops, and skipping one is the most common upgrade failure (hop list verify current — never invent it). The mechanics then run in the vendor's order: for CTM, copy the signed archive to the node over SSH as the admin user, verify its checksum, take a backup and confirm the backup key works, run the upgrade (script name verify current), then confirm node version, replication health and the canary key before moving to the next node. For Luna, check the firmware/client pairing in the release notes — whether clients or firmware go first is version-specific (verify current) — then apply the firmware update, confirm the target firmware appears on the CMVP certificate, and record any FIPS-mode deviation in the change record.
+
+**One-page change record (go/no-go gates):**
+
+| Gate | Evidence required | Go / no-go |
+|---|---|---|
+| Path | Supported-path table entry for from→to versions, hops listed | No-go if a hop is skipped |
+| Backup | Fresh backup taken; backup key confirmed; restore rehearsed in lab | No-go without a tested restore |
+| Canary | Test key created/used successfully on upgraded node 1 | No-go if canary fails |
+| Replication | Cluster replication healthy after node 1 | No-go on replication lag/errors |
+| Rollback | Rollback trigger and owner named before starting | No-go unnamed |
+| FIPS | Target firmware on CMVP certificate; deviations recorded | Record, or no-go per policy |
 
 ### Post-upgrade verification checklist
 
@@ -408,7 +452,7 @@ These are **worked examples inside this guide** in the repo's generic format ([D
 - **Detects:** any operation that moves key material out of protected storage, or makes it possible to: export or wrap-out (or the attempt) of a private or master key, a change to a key's exportability attribute (`unexportable` on the manager side — change rules verify current; on the HSM side `CKA_EXTRACTABLE` cannot flip FALSE→TRUE, so watch partition cloning/wrapping policy changes, new extractable keys, and `C_WrapKey` calls instead), enabling a cloning/export-related partition or key policy (policy names verify current), download of a key-manager backup — **or KMIP material retrieval (`Get`) by a backup client outside its scheduled job window, or in bulk**. A `Get` during a scheduled job is the designed flow (the DEK enters host memory for the job, §9); a `Get` at an unscheduled hour is material leaving custody with no job to explain it.
 - **Why it matters:** non-extractability is why the HSM exists; an export outside a ceremony is exfiltration of the crown jewels. Policy changes that *allow* export are the preparation step — the earlier, better signal.
 - **Log source & key fields:** key-manager audit, HSM secure audit log: `<operation>`, `<key_id>`, `<actor>`, `<source_ip>`, `<change_ticket>` where stamped. Correlate with change-calendar and ceremony lookups.
-- **MITRE ATT&CK (v20):** for the detected act itself — T1078 (Valid Accounts), because an export through the legitimate interface is abuse of a valid, authorised identity, and the exfiltration tactic (TA0010) once the material actually leaves, mapped by transfer channel when known. **Downstream context only (not the detected event):** T1552.004 (Unsecured Credentials: Private Keys) if the exported key lands in an unsecured location, and T1588.004 (Obtain Capabilities: Digital Certificates) if stolen certificate material is later reused. Keep the two fields separate in the alert: what happened, versus what it may enable.
+- **MITRE ATT&CK (v20):** map the act to T1078 (Valid Accounts) — an export through the legitimate interface is abuse of a valid identity. If key material actually leaves, add the Exfiltration tactic (TA0010), mapped by transfer channel when known. List T1552.004 (Private Keys) and T1588.004 (Digital Certificates) separately as "possible downstream", not as the detected event.
 - **Illustrative sample.** *Illustrative sample (sanitized shape, verify against your version) — illustrative, verify format against your version's docs.* A key-export audit line, sourced from the admin jump host `jump-admin.meridianpay.example` (203.0.113.30) — an admin action sourced from a web-tier address would itself be the anomaly:
   `{"time":"2026-12-09T11:42:03Z","actor":"<admin_id>","action":"key_export","key_id":"<key_uuid>","key_label":"meridian-tde-master-v3","result":"success","src_ip":"203.0.113.30","domain":"prod"}`
 
@@ -428,7 +472,7 @@ These are **worked examples inside this guide** in the repo's generic format ([D
 - **Detects:** creation of admin users, role/group membership changes, domain creation or deletion, authentication-source changes (LDAP/OIDC), changes to logging or syslog forwarding, disabling of audit, key deletion/destroy, or key-policy changes — made outside an approved window or by an identity outside the key-admin group.
 - **Why it matters:** with admin rights an attacker need not steal keys — they can grant themselves key-use, or destroy keys for irrecoverable data loss (ransomware without encryption). Disabling forwarding is the blind-the-SOC step (cf. SOC-WIN-013, SOC-FW-012).
 - **Log source & key fields:** key-manager audit: `<actor>`, `<operation>`, `<key_id>`/target, `<old_value>`/`<new_value>`, `<domain_partition>`, `<source_ip>`.
-- **MITRE ATT&CK (v20):** T1098 (Account Manipulation) for role and membership changes; T1078 (Valid Accounts) where a legitimate admin identity is abused to make the change; T1485 (Data Destruction) for key destroy; **T1685 (Disable or Modify Tools)** — using its log-impairment sub-technique where it fits in v20 — for logging or forwarding disabled. Note what is *not* mapped: T1484 (Domain or Tenant Policy Modification) covers Active Directory Group Policy and domain-trust modification; a key-manager "domain" is not an AD domain, so T1484 does not describe CTM policy edits and is deliberately not used here.
+- **MITRE ATT&CK (v20):** T1098 (Account Manipulation) for role and membership changes; T1078 (Valid Accounts) where a legitimate admin identity is abused to make the change; T1485 (Data Destruction) for key destroy; **T1685 (Disable or Modify Tools)** — introduced in ATT&CK v19 (which revoked T1562 and merged its sub-techniques, including T1562.001 Impair Defenses: Disable or Modify Tools) and carried into v20; dual-cite as T1562.001 (≤v18) / T1685 (v19+) for readers on older matrices — for logging or forwarding disabled. Note what is *not* mapped: T1484 (Domain or Tenant Policy Modification) covers Active Directory Group Policy and domain-trust modification; a key-manager "domain" is not an AD domain, so T1484 does not describe CTM policy edits and is deliberately not used here.
 - **Illustrative sample.** *Illustrative sample (sanitized shape, verify against your version) — illustrative, verify format against your version's docs.* An admin-change audit line:
   `{"time":"2026-12-09T22:15:47Z","actor":"<admin_id>","action":"role_member_add","target":"<user_id>","role":"key-admin","old_value":"not_member","new_value":"member","result":"success","src_ip":"203.0.113.30"}`
 
@@ -443,6 +487,26 @@ These are **worked examples inside this guide** in the repo's generic format ([D
 - **False positives:** planned admin work — require the change-ticket correlation used in D2. Key destroy at end of cryptoperiod is expected and should match the retention schedule from §1.
 
 > **SOC angle:** D1 = knocking, D2 = carrying keys out, D3 = rearranging the locks. Tune and review them as a set.
+
+**D1 as a rule (placeholder fields — verify on real samples).** The §8(c) field mapping turns D1 into a portable rule. Role-tiered thresholds become two rules: a strict one for privileged identities, a looser one for service accounts with known burst patterns.
+
+```yaml
+title: Key Manager Authentication Failure Burst
+id: 00000000-0000-4000-8000-0000000000d1
+status: test
+description: Repeated key-manager/HSM authentication failures for one identity (D1).
+logsource:
+  product: keymanager
+  service: audit
+detection:
+  selection:
+    action: auth_failure
+  timeframe: 10m
+  condition: selection | count() by actor > 20
+level: high
+```
+
+Convert with your Sigma backend for your SIEM; the privileged-identity variant lowers the count threshold and raises the level. A Wazuh decoder sketch for the JSON audit sample is a `<decoder>` matching the JSON fields (`actor`, `action`, `result`) into `srcuser`/`action`/`status` — build it against a real sample from your estate, not against this page.
 
 ### 8(f). Per-SIEM onboarding notes
 
@@ -472,6 +536,18 @@ The incident commander asks the key team: **"Are the backup encryption keys on t
 > **SOC angle:** U1–U3 describe the intrusion; D1–D3 describe recovery blast radius. A review that cannot answer "was a job running, and were keys exported?" has an open question at its centre. The absolute claim "the keys were never on that host" is the one answer that skips the job-schedule check — do not teach it.
 
 > **Interview angle:** "Ransomware hits your backup server. What do you ask the key team?" — Were encryption keys stored at rest on the host, or held externally with only a per-job DEK in memory during jobs? Was a backup job running during the compromise window — if so, that DEK is treated as exposed? Can the host's key access be revoked immediately? Is there evidence of key export or out-of-schedule retrieval in the window? And when was the last successful restore drill? Those five questions separate a bad night from an unrecoverable one.
+
+**The job-window correlation, as a query.** Night Shift triage step 1 (§9) joins key-retrieval events against the backup schedule. In pseudo-query form (field names from §8(c)):
+
+```
+events where action = "Get" and actor = "backup-client-srv-backup01"
+| join backup_job_schedule on host
+| where NOT (time between job_start and job_end)
+   OR (time between compromise_start and compromise_end)
+| table time, key_label, job_window, verdict
+```
+
+Three rows come back for Night Shift: the 02:14 `Get` inside the scheduled window but overlapping the compromise window (investigate — the job explains the retrieval, the compromise window decides whether the retrieved DEK was exposed), and any `Get` outside every window (material left custody with no job to explain it). The query is the triage: in-window-and-clean, in-window-but-compromised, and out-of-window are three different incidents wearing one log line.
 
 ## 10. Key takeaways
 
