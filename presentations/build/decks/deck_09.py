@@ -67,7 +67,7 @@ def build(prs):
     T.title_slide(prs, "09", "CipherTrust Manager in Practice",
                   "Architecture, use cases, implementation and monitoring — one control plane for every key, anchored in hardware",
                   "Welcome to CipherTrust Manager in Practice. Deck 08 built the foundations: crypto primitives, key hierarchies, and why keys belong in hardware. This deck puts the manager above that hardware. You will see how a central key manager plus an HSM root of trust protects databases, TLS, code signing, PKI, cloud workloads and backups; how Meridian Pay deploys, ceremonies, upgrades and restores the estate; and how its logs become three SOC detections and a Night Shift verdict. Every slide names its guide section in these notes.",
-                  f"{G02} (intro) + {G03} (intro)")
+                  f"{G02} (intro) + {G03} (intro)", metrics=[("1", "control plane", "every key, one inventory"), ("9", "use cases", "TDE to backups"), ("3", "SIEM detections", "worked examples")])
     n = 1
 
     # 2 — Why CTM

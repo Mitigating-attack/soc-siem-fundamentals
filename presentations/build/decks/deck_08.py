@@ -64,7 +64,7 @@ def build(prs):
     T.title_slide(prs, "08", "Thales Foundations: Crypto + HSM",
                   "The cryptography every key-management conversation assumes — and why the safest key never leaves hardware",
                   "Welcome to the Thales foundations deck. In about twenty-five minutes we build the vocabulary every key-management conversation assumes: encryption, hashing, signatures, certificates, TLS, key hierarchies and the key lifecycle. Then we answer the hardware question: why an HSM exists, what it can do, who may use it, and how its keys are backed up without ever becoming files. One fictional company, Meridian Pay, carries every example, and every slide names its guide section in these notes so each claim can be checked.",
-                  f"{G00} (intro) + {G01} (intro)")
+                  f"{G00} (intro) + {G01} (intro)", metrics=[("2", "Thales products", "CipherTrust Manager + Luna HSM"), ("9", "use cases", "TDE to payments"), ("3", "SIEM detections", "worked examples")])
     n = 1
 
     # 2 — Why a SOC cares about keys
