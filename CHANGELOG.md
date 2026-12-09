@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- New pack: EDR & Ransomware Early Warnings — 15 explained detections (shadow-copy deletion, mass rename/entropy encryption behaviour, backup-agent and EDR tampering, BYOVD driver loads, LSASS access, process injection, LOLBin abuse patterns, ransom notes, wallpaper/boot tampering, recovery-data deletion, pre-encryption discovery, share-encryption bursts). Repository total: 122 → 137 rules across 10 packs.
+- Sigma batch 2: Windows Rules 11–15 + Entra ID Rules 5/6/8/12/13 under `sigma/windows/` and `sigma/entra-id/` — 20 files total, `sigma check` clean (0 errors, 0 issues; ATT&CK v20 technique renumbering applied).
+- `RULES_INDEX.md`: stable citable ID for every rule (e.g. `SOC-WIN-007`) with pack and MITRE ATT&CK mapping.
+- README: badge row, Quick start, worked LSASS example, community section. CONTRIBUTING: 10-minute first-PR path.
 - Weekly rule drops (2–3 rules/week from current threat reporting).
 - New pack: Email & Phishing — 15 explained detections (SPF/DKIM/DMARC failures, lookalike domains, display-name and Reply-To spoofing, dangerous/macro/password-protected attachments, new-domain and redirect-chain links, credential-harvest indicators, BEC payment language, mailbox forwarding, mass-mailing). Repository total: 107 → 122 rules.
 - Sigma conversions: Windows pack Rules 1–10 under `sigma/windows/` (including temporal-ordered and value-count correlation rules), with `sigma/README.md` covering conversion, pipelines, and tuning.

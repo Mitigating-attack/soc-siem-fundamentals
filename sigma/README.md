@@ -8,10 +8,11 @@ Machine-readable [Sigma](https://github.com/SigmaHQ/sigma) conversions of the ex
 
 | Folder | Coverage | Status |
 |--------|----------|--------|
-| [`windows/`](windows/) | Windows pack Rules 1–10 (brute force, spraying, explicit credentials, special privileges, LOLBins, PowerShell script blocks, LSASS access, new service, scheduled task, backdoor account) | Test — convert and tune before production use |
-| *(planned)* | Linux, Entra ID, Email & Phishing packs | Contributions welcome — see [CONTRIBUTING](../CONTRIBUTING.md) |
+| [`windows/`](windows/) | Windows pack Rules 1–15 (brute force, spraying, explicit credentials, special privileges, LOLBins, PowerShell script blocks, LSASS access, new service, scheduled task, backdoor account, lockout burst, audit log cleared, audit policy changed, external device, remote-access tools) | Test — convert and tune before production use |
+| [`entra-id/`](entra-id/) | Entra ID Rules 5, 6, 8, 12, 13 (legacy authentication, leaked credentials, OAuth consent grants, mailbox forwarding, Conditional Access changes) | Test — convert and tune before production use |
+| *(planned)* | Linux, Email & Phishing, EDR & Ransomware packs; remaining Entra ID rules | Contributions welcome — see [CONTRIBUTING](../CONTRIBUTING.md) |
 
-All rules carry `status: test`, pass `sigma check` with zero errors and zero validation issues, and convert cleanly to Splunk SPL with the `splunk_windows` pipeline (verified 2026-12-09). That is honest labelling, not modesty: they are written against Sigma's standard field names and must be validated against your log onboarding (field names, Sysmon configuration, audit policy) before they can be trusted to alert.
+All rules carry `status: test`, pass `sigma check` with zero errors and zero validation issues, and convert cleanly to Splunk SPL with the `splunk_windows` pipeline (verified 2026-12-09; batch 2 (Windows 11–15 + Entra ID) re-verified 2026-12-09 with `sigma check`: 0 errors, 0 issues across all 20 files. Note: ATT&CK v20 renumbered the defense-impairment techniques (T1070.001 → T1685.005, T1562.001/.002 → T1685/T1685.001); Sigma tags carry the current IDs). That is honest labelling, not modesty: they are written against Sigma's standard field names and must be validated against your log onboarding (field names, Sysmon configuration, audit policy) before they can be trusted to alert.
 
 ## How Sigma conversion works
 

@@ -1,6 +1,20 @@
 # SOC & SIEM Fundamentals
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Detection rules](https://img.shields.io/badge/detection_rules-137-blue.svg)](RULES_INDEX.md)
+[![Sigma rules](https://img.shields.io/badge/sigma_rules-20-orange.svg)](sigma/)
+[![Latest release](https://img.shields.io/github/v/release/Mitigating-attack/soc-siem-fundamentals)](https://github.com/Mitigating-attack/soc-siem-fundamentals/releases)
+[![Good first issues](https://img.shields.io/github/issues/Mitigating-attack/soc-siem-fundamentals/good%20first%20issue)](https://github.com/Mitigating-attack/soc-siem-fundamentals/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+
 A vendor-neutral training series that teaches security operations from zero — no prior SOC experience assumed. Written for beginners and aspiring SOC analysts who want to understand *why* things work, not just memorise commands.
+
+## Quick start
+
+1. **Learn:** follow the [learning path](guides/start-here.md) — guides first, then rule packs in order.
+2. **Deploy:** pick a rule from the [rules index](RULES_INDEX.md) (stable IDs like `SOC-WIN-007`), read its false positives, then convert its [Sigma version](sigma/) to your SIEM: `sigma convert -t splunk sigma/windows/win_lsass_process_access.yml`.
+3. **Contribute:** pick a [good first issue](https://github.com/Mitigating-attack/soc-siem-fundamentals/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) — the [10-minute path](CONTRIBUTING.md) walks you through your first PR.
+
+One full example — LSASS credential dumping (`SOC-WIN-007`, [Windows pack Rule 7](rules/windows.md)): a process opens LSASS with memory-read access (Sysmon Event ID 10, `GrantedAccess` 0x1010/0x1410…), the step every credential-dumping tool must take. Its Sigma version is [`sigma/windows/win_lsass_process_access.yml`](sigma/windows/win_lsass_process_access.yml), validated with `sigma check` (0 errors, 0 issues).
 
 ## Who this is for
 
@@ -10,7 +24,7 @@ A vendor-neutral training series that teaches security operations from zero — 
 
 ## How to use this repo
 
-Start with the [**learning path**](guides/start-here.md) — it orders the guides and packs, sets a practice step after each one, and shows how the sister repo fits. Then read the guides in order (each builds on the previous one) and work through the rule packs: every rule is explained (what it detects, why it matters, the log source and fields, its MITRE ATT&CK mapping, and its false positives). Machine-readable [Sigma conversions](sigma/) are available for the Windows pack (Rules 1–10), with more packs in progress.
+Start with the [**learning path**](guides/start-here.md) — it orders the guides and packs, sets a practice step after each one, and shows how the sister repo fits. Then read the guides in order (each builds on the previous one) and work through the rule packs: every rule is explained (what it detects, why it matters, the log source and fields, its MITRE ATT&CK mapping, and its false positives). Machine-readable [Sigma conversions](sigma/) cover the full Windows pack (Rules 1–15) and five Entra ID rules — 20 validated files, with more packs in progress. Every rule has a stable citable ID in the [rules index](RULES_INDEX.md).
 
 ## The guides
 
@@ -25,7 +39,7 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 | 07 | [Detection Rules Explained](guides/07-detection-rules-explained.md) | Rule anatomy and types, the rule lifecycle, false positives and tuning. |
 | 08 | [Analytical Rules & Use Cases](guides/08-analytical-rules-and-use-cases.md) | Use cases, cross-platform rule naming, default vs custom rules, fine-tuning. |
 
-## The rule packs — 122 explained detections
+## The rule packs — 137 explained detections
 
 | Pack | Rules | Highlights |
 |------|-------|------------|
@@ -38,19 +52,26 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 | [Active Directory](rules/active-directory.md) | 14 | Kerberoasting, golden ticket, DCSync, DCShadow, NTLM relay |
 | [Web Application](rules/web-application.md) | 15 | Account takeover, session hijacking, bulk data access, payment anomalies |
 | [Email & Phishing](rules/email-phishing.md) | 15 | SPF/DKIM/DMARC, lookalike domains, BEC, credential harvesting, mailbox forwarding |
+| [EDR & Ransomware Early Warnings](rules/edr-ransomware.md) | 15 | Shadow-copy deletion, mass encryption behaviour, backup/EDR tampering, injection, ransom notes |
 
 ## Sigma conversions
 
-[`sigma/`](sigma/) holds machine-readable Sigma versions of the explained rules — currently the **Windows pack, Rules 1–10** (including three correlation rules for brute-force-success, password spraying, and backdoor accounts). Convert them to Splunk, Microsoft XDR/Sentinel, Elastic, or another SIEM with `sigma-cli`; read [`sigma/README.md`](sigma/README.md) for pipelines, correlation support, and the tuning checklist. Contributions for the remaining packs are open — see the "conversion" issues.
+[`sigma/`](sigma/) holds machine-readable Sigma versions of the explained rules — currently the **Windows pack, Rules 1–15** plus **five Entra ID rules** — 20 files (including correlation rules for brute-force-success, password spraying, backdoor accounts, and lockout bursts), all passing `sigma check` with 0 errors and 0 issues. Convert them to Splunk, Microsoft XDR/Sentinel, Elastic, or another SIEM with `sigma-cli`; read [`sigma/README.md`](sigma/README.md) for pipelines, correlation support, and the tuning checklist. Contributions for the remaining packs are open — see the "conversion" issues.
 
 ## Learning path
 
-New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): a five-phase roadmap (foundations → data plumbing → detection craft → 122 rule-pack detections → Sigma + interview practice) with a practice step after every guide and pack, a realistic weekly cadence, and readiness checks. Honest scope: it builds demonstrable skill; it does not promise anyone a job.
+New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): a five-phase roadmap (foundations → data plumbing → detection craft → 137 rule-pack detections → Sigma + interview practice) with a practice step after every guide and pack, a realistic weekly cadence, and readiness checks. Honest scope: it builds demonstrable skill; it does not promise anyone a job.
 
 ## Companion material
 
 - **SOC Interview Playbook** (sister repo): 100 interview Q&A built on these fundamentals.
 - **@redteamrevolution** (Instagram / YouTube / Facebook): a daily SOC series and Daily Threat Brief that teach from this material.
+
+## Used by / community
+
+This project is new (first published December 2026) and adoption is just getting started — this section will list real users, forks, and downstream projects as they appear, with permission. If you use these rules in a home lab, a course, or a production SIEM, open an issue or PR and tell us; genuine usage reports are the most valuable contribution after corrections.
+
+Contributors: see the [contributors graph](https://github.com/Mitigating-attack/soc-siem-fundamentals/graphs/contributors). Starter tasks are labelled [`good first issue`](https://github.com/Mitigating-attack/soc-siem-fundamentals/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) — see [CONTRIBUTING.md](CONTRIBUTING.md) for the 10-minute first-PR path.
 
 ## License
 
