@@ -15,7 +15,7 @@ Slide decks that teach this repo's content, led by the [SIEM Platforms](../guide
 | 04 | **FortiSIEM**: A SIEM That Knows What Things Are | Fortinet estates, MSSPs | 27 | — | — | Planned (Batch C) |
 | 05 | **Wazuh**: The Free SIEM You Can Test at Home | Students, home-labbers, SMBs | 28 | — | — | Planned (Batch C) |
 | 06 | **The Detection Is the Idea**: One Rule, Five Dialects | Detection engineers, contributors | 23 | [PPTX](06-detection-engineering.pptx) | [PDF](06-detection-engineering.pdf) | ✅ Built (Batch D) |
-| 07 | **From Repo to Offer**: SOC Career & Interview Prep | Job-seekers (L1/L2), career-switchers | 20 | — | — | Planned (Batch E) |
+| 07 | **From Repo to Offer**: SOC Career & Interview Prep | Job-seekers (L1/L2), career-switchers | 20 | [PPTX](07-soc-career-interview-prep.pptx) | [PDF](07-soc-career-interview-prep.pdf) | ✅ Built (Batch E) |
 
 Batches are reviewed against the guides before the next batch starts (DESIGN.md §5.1). The full set will ship as a **v1.2.0** release asset after final-PDF approval.
 
