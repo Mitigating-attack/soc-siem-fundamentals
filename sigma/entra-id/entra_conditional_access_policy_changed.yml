@@ -1,0 +1,33 @@
+title: Entra ID Conditional Access Policy Changed or Disabled
+id: 0a05f45b-6e2a-42a9-8b7e-16b6700cff88
+status: test
+description: |
+    Detects creation, update, or deletion of a Microsoft Entra ID
+    Conditional Access policy. Implements Rule 13 of rules/entra-id.md.
+    Weakening Conditional Access removes MFA and device controls for the
+    whole tenant; any change outside a change window is high severity.
+references:
+    - https://attack.mitre.org/techniques/T1685/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/entra-id.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: azure
+    service: auditlogs
+detection:
+    selection:
+        category: 'Policy'
+        operationName|contains: 'Conditional Access policy'
+    condition: selection
+fields:
+    - initiatedBy.user.userPrincipalName
+    - operationName
+    - targetResources
+    - result
+level: high
+tags:
+    - attack.defense-impairment
+    - attack.t1685
+falsepositives:
+    - Legitimate policy tuning by identity administrators
+    - Require a change ticket; alert on report-only-to-disabled transitions and excluded-user additions

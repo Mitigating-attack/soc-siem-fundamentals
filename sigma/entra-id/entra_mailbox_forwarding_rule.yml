@@ -1,0 +1,43 @@
+title: Entra ID / Exchange Mailbox Forwarding Rule Created
+id: 4e0633a8-ed0a-4a04-bbfd-f15dcfb7de5d
+status: test
+description: |
+    Detects creation of a mailbox forwarding or inbox rule that forwards
+    mail externally (Exchange audit: New-InboxRule / Set-Mailbox with
+    forwarding). Implements Rule 12 of rules/entra-id.md and Rule 13 of
+    rules/email-phishing.md. Attackers add silent forwarding after
+    mailbox compromise to keep reading mail after a password reset.
+references:
+    - https://attack.mitre.org/techniques/T1114/003/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/entra-id.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: azure
+    service: auditlogs
+detection:
+    selection:
+        operationName:
+            - 'New-InboxRule'
+            - 'Set-InboxRule'
+            - 'Set-Mailbox'
+    filter_forwarding:
+        modifiedProperties|contains:
+            - 'ForwardTo'
+            - 'ForwardAsAttachmentTo'
+            - 'RedirectTo'
+            - 'ForwardingSmtpAddress'
+            - 'DeliverToMailboxAndForward'
+    condition: selection and filter_forwarding
+fields:
+    - initiatedBy.user.userPrincipalName
+    - targetResources
+    - operationName
+level: high
+tags:
+    - attack.collection
+    - attack.persistence
+    - attack.t1114.003
+falsepositives:
+    - Legitimate forwarding set up by administrators during migrations or role changes
+    - External forwarding should be blocked by policy in most tenants; alert on any success

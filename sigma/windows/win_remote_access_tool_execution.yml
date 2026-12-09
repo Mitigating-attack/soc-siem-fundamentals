@@ -1,0 +1,46 @@
+title: Remote Access Tool Execution (Windows)
+id: d88720ec-5755-4460-a7af-a566e80c5ba0
+status: test
+description: |
+    Detects execution of a known remote-access or remote-support tool
+    binary. Implements Rule 15 of rules/windows.md. Attackers install
+    legitimate remote-access tools for persistent, hard-to-distinguish
+    access. Alert on first-seen binaries, especially on servers and when
+    launched by a non-IT user; maintain an approved-tool list with hashes.
+references:
+    - https://attack.mitre.org/techniques/T1219/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    category: process_creation
+detection:
+    selection:
+        Image|endswith:
+            - '\TeamViewer.exe'
+            - '\TeamViewer_Service.exe'
+            - '\AnyDesk.exe'
+            - '\ScreenConnect.ClientService.exe'
+            - '\ScreenConnect.WindowsClient.exe'
+            - '\SplashtopStreamer.exe'
+            - '\RemotePC.exe'
+            - '\LogMeIn.exe'
+            - '\GoToResolve.exe'
+            - '\rustdesk.exe'
+            - '\UltraViewer_Desktop.exe'
+    condition: selection
+fields:
+    - Image
+    - CommandLine
+    - User
+    - ParentImage
+level: high
+tags:
+    - attack.command-and-control
+    - attack.persistence
+    - attack.t1219
+falsepositives:
+    - IT support legitimately using approved tools
+    - Maintain an approved-tool list with installer hashes and support accounts
+    - Portable copies in user folders are outside any approval - keep alerting on them

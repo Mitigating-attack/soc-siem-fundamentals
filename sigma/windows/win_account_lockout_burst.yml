@@ -1,0 +1,55 @@
+title: Windows Account Lockout Event
+name: win_account_lockout
+id: 4be880af-ead7-449e-a48d-3ca67e9ac7ed
+status: test
+description: Base rule for lockout-burst correlation - Windows account lockout (Event ID 4740).
+references:
+    - https://attack.mitre.org/techniques/T1110/003/
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4740
+    condition: selection
+level: informational
+tags:
+    - attack.credential-access
+    - attack.t1110.003
+---
+title: Account Lockout Burst (Windows)
+id: 0ba75520-2952-478f-9e64-4cc0549d4768
+status: test
+description: |
+    Detects 5 or more account lockouts for one account, or from one caller
+    computer, within 10 minutes. Implements Rule 11 of rules/windows.md.
+    Lockouts are the visible symptom of a password attack: a burst across
+    many accounts means spraying; a burst on one account means targeted
+    guessing.
+references:
+    - https://attack.mitre.org/techniques/T1110/003/
+    - https://attack.mitre.org/techniques/T1110/001/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+correlation:
+    type: event_count
+    rules:
+        - win_account_lockout
+    group-by:
+        - TargetUserName
+        - CallerComputerName
+    timespan: 10m
+    condition:
+        gte: 5
+level: high
+tags:
+    - attack.credential-access
+    - attack.t1110.003
+    - attack.t1110.001
+falsepositives:
+    - A user with a changed password on a phone that keeps retrying
+    - A service running with a stale password
+    - Check whether the lockouts come from one device or many

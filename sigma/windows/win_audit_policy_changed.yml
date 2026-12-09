@@ -1,0 +1,32 @@
+title: Audit Policy Changed (Windows)
+id: 5b11f2e8-23a6-4d85-ad41-0e25d5645e79
+status: test
+description: |
+    Detects a change to the Windows system audit policy (Event ID 4719).
+    Attackers weaken auditing before doing things they do not want
+    recorded. Implements Rule 13 of rules/windows.md. Review the Changes
+    field: alert hardest on any subcategory being disabled.
+references:
+    - https://attack.mitre.org/techniques/T1685/001/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4719
+    condition: selection
+fields:
+    - SubjectUserName
+    - Category
+    - Subcategory
+    - Changes
+level: high
+tags:
+    - attack.defense-impairment
+    - attack.t1685.001
+falsepositives:
+    - Legitimate Group Policy changes by administrators
+    - Require a change ticket or approved change window; anything outside is an alert

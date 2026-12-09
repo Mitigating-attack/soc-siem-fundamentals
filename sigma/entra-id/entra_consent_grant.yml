@@ -1,0 +1,36 @@
+title: Entra ID OAuth Consent Grant to Application
+id: 33719cd2-98b9-423c-acc5-995cd27f5502
+status: test
+description: |
+    Detects a user or admin consenting to an OAuth application in
+    Microsoft Entra ID (audit log: Consent to application). Implements
+    Rule 8 of rules/entra-id.md. Malicious consent grants give attackers
+    durable mailbox and file access that survives password resets.
+    Review the application and granted permissions on every alert.
+references:
+    - https://attack.mitre.org/techniques/T1550/001/
+    - https://attack.mitre.org/techniques/T1528/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/entra-id.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: azure
+    service: auditlogs
+detection:
+    selection:
+        operationName: 'Consent to application'
+        result: 'success'
+    condition: selection
+fields:
+    - initiatedBy.user.userPrincipalName
+    - targetResources
+    - operationName
+level: high
+tags:
+    - attack.persistence
+    - attack.credential-access
+    - attack.t1550.001
+    - attack.t1528
+falsepositives:
+    - Legitimate SaaS onboarding approved by IT
+    - Require admin-consent workflow for high-privilege permissions (Mail.Read, Files.Read.All, offline_access)

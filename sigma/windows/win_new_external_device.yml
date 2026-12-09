@@ -1,0 +1,38 @@
+title: New External Storage Device Connected (Windows)
+id: af14c4c3-81fc-493a-b260-992d09629672
+status: test
+description: |
+    Detects a new external device being recognised by Windows (System log
+    Event ID 6416), scoped to storage-class devices. Implements Rule 14
+    of rules/windows.md. USB storage is both a malware entry point and a
+    data-theft route; scope to servers and storage class to cut noise.
+references:
+    - https://attack.mitre.org/techniques/T1091/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: system
+detection:
+    selection:
+        EventID: 6416
+    filter_storage:
+        ClassName|contains:
+            - 'DiskDrive'
+            - 'USBSTOR'
+            - 'Mass Storage'
+    condition: selection and filter_storage
+fields:
+    - DeviceName
+    - DeviceId
+    - ClassName
+level: medium
+tags:
+    - attack.initial-access
+    - attack.exfiltration
+    - attack.t1091
+falsepositives:
+    - Legitimate keyboards, mice and headsets - excluded by the storage-class filter
+    - Approved encrypted backup drives used by IT
+    - Correlate with file-access events on the same host for exfiltration checks

@@ -1,0 +1,30 @@
+title: Security Audit Log Cleared (Windows)
+id: 9ac24650-994d-4d10-84e3-5c5be0f2c099
+status: test
+description: |
+    Detects the Windows Security audit log being cleared (Event ID 1102),
+    an attacker destroying evidence. Implements Rule 12 of
+    rules/windows.md. There is almost no legitimate reason to clear the
+    Security log; treat any occurrence as high severity.
+references:
+    - https://attack.mitre.org/techniques/T1685/005/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/windows.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 1102
+    condition: selection
+fields:
+    - SubjectUserName
+    - SubjectDomainName
+level: high
+tags:
+    - attack.defense-impairment
+    - attack.t1685.005
+falsepositives:
+    - Very rare - occasionally an administrator clearing logs during troubleshooting
+    - Confirm with the named administrator before closing

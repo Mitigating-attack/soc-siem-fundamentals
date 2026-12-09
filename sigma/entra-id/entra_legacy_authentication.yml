@@ -1,0 +1,39 @@
+title: Entra ID Sign-In Using Legacy Authentication
+id: 3c13a8b8-6126-401a-8360-f5920dc8d976
+status: test
+description: |
+    Detects a successful Microsoft Entra ID sign-in using a legacy
+    protocol (IMAP, POP3, SMTP AUTH, older Exchange protocols) that does
+    not support MFA. Implements Rule 5 of rules/entra-id.md. Legacy
+    protocols are the hole in the MFA wall.
+references:
+    - https://attack.mitre.org/techniques/T1078/
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/entra-id.md
+author: Mitigating-attack
+date: 2026/12/09
+logsource:
+    product: azure
+    service: signinlogs
+detection:
+    selection:
+        clientAppUsed:
+            - 'IMAP4'
+            - 'POP3'
+            - 'SMTP'
+            - 'Exchange ActiveSync'
+            - 'Other clients'
+        status.errorCode: 0
+    condition: selection
+fields:
+    - userPrincipalName
+    - ipAddress
+    - clientAppUsed
+    - location
+level: high
+tags:
+    - attack.initial-access
+    - attack.persistence
+    - attack.t1078
+falsepositives:
+    - Old printers, scanners and legacy applications that only support IMAP/SMTP
+    - Move them to modern authentication or isolate; allowlist by address and account until then
