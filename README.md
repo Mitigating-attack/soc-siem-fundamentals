@@ -70,6 +70,7 @@ New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): 
 
 ## Companion material
 
+- **Presentations** ([`presentations/`](presentations/README.md)): slide decks (PPTX + PDF, speaker notes sourced to the guides) teaching the SIEM Platforms section — Deck 00, *Four SIEMs, One Job*, is live; seven more decks are planned in reviewed batches.
 - **SOC Interview Playbook** (sister repo): 100 interview Q&A built on these fundamentals.
 - **@redteamrevolution** (Instagram / YouTube / Facebook): a daily SOC series and Daily Threat Brief that teach from this material.
 

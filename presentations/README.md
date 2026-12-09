@@ -1,0 +1,40 @@
+# Presentations
+
+Slide decks that teach this repo's content, led by the [SIEM Platforms](../guides/siem-platforms/README.md) section. Dark-theme 16:9, speaker notes on every slide (each note ends with its guide source), PPTX + PDF per deck. Design spec: [DESIGN.md](DESIGN.md) (Claude design · Muse build).
+
+**The one rule:** slides say only what the guides say. Every number, date, field name and code line comes from a file in this repo; code and tables are pulled from the guides at build time, so decks cannot drift from the text.
+
+## Deck index
+
+| # | Deck | Audience | Slides | PPTX | PDF | Status |
+|---|---|---|---|---|---|---|
+| 00 | **Four SIEMs, One Job**: SIEM Platforms Overview & Comparison | Everyone; start here | 20 | [PPTX](00-siem-platforms-overview.pptx) | [PDF](00-siem-platforms-overview.pdf) | ✅ Built (Batch A pilot) |
+| 01 | **Google SecOps**: UDM, YARA-L and Hunting Backwards | Analysts, detection engineers | 28 | — | — | Planned (Batch B) |
+| 02 | **Google SecOps SOAR**: Where Detections Become Work | SOC leads, tier-2/3, SOAR engineers | 24 | — | — | Planned (Batch D) |
+| 03 | **IBM QRadar (on-prem)**: Offenses, Building Blocks and AQL | QRadar operators, interviewees | 28 | — | — | Planned (Batch B) |
+| 04 | **FortiSIEM**: A SIEM That Knows What Things Are | Fortinet estates, MSSPs | 27 | — | — | Planned (Batch C) |
+| 05 | **Wazuh**: The Free SIEM You Can Test at Home | Students, home-labbers, SMBs | 28 | — | — | Planned (Batch C) |
+| 06 | **The Detection Is the Idea**: One Rule, Five Dialects | Detection engineers, contributors | 23 | — | — | Planned (Batch D) |
+| 07 | **From Repo to Offer**: SOC Career & Interview Prep | Job-seekers (L1/L2), career-switchers | 20 | — | — | Planned (Batch E) |
+
+Batches are reviewed against the guides before the next batch starts (DESIGN.md §5.1). The full set will ship as a **v1.2.0** release asset after final-PDF approval.
+
+## How to use
+
+- **Present:** open the PPTX (PowerPoint/LibreOffice) — speaker notes carry the narration and the source for every claim. The PDF is the same deck for sharing/printing; GitHub previews it inline.
+- **Learn solo:** read the PDF with the matching guide open; notes name the guide section for each slide.
+- **Teach:** each deck runs ~20–30 minutes at ~1 minute per slide; platform decks (01/03/04/05) share one skeleton so two decks can be compared slide by slide.
+
+## Rebuild
+
+```bash
+cd presentations/build
+pip install -r requirements.txt   # python-pptx
+python3 build_all.py 00           # builds PPTX, runs checks, exports PDF via LibreOffice
+```
+
+Checks enforced at build: WCAG contrast ≥ 4.5:1 for every text/background pair; every slide's notes end with `Source:`; banned stale count strings never appear; code/tables extracted from the guides by heading (a missing heading fails the build).
+
+## Licence
+
+MIT — same as the repository (see [../LICENSE](../LICENSE)). Deck metadata carries no personal data; content is defensive (detection and response).
