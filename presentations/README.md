@@ -16,8 +16,10 @@ Slide decks that teach this repo's content, led by the [SIEM Platforms](../guide
 | 05 | **Wazuh**: The Free SIEM You Can Test at Home | Students, home-labbers, SMBs | 35 | [PPTX](05-wazuh.pptx) | [PDF](05-wazuh.pdf) | ✅ Built (Batch C) |
 | 06 | **The Detection Is the Idea**: One Rule, Five Dialects | Detection engineers, contributors | 30 | [PPTX](06-detection-engineering.pptx) | [PDF](06-detection-engineering.pdf) | ✅ Built (Batch D) |
 | 07 | **From Repo to Offer**: SOC Career & Interview Prep | Job-seekers (L1/L2), career-switchers | 27 | [PPTX](07-soc-career-interview-prep.pptx) | [PDF](07-soc-career-interview-prep.pdf) | ✅ Built (Batch E) |
+| 08 | **Thales Foundations**: Crypto + HSM | SOC analysts, security engineers, interviewees | 24 | [PPTX](08-thales-foundations-crypto-hsm.pptx) | [PDF](08-thales-foundations-crypto-hsm.pdf) | ✅ Built |
+| 09 | **CipherTrust Manager in Practice**: Architecture, Use Cases, Implementation | Security engineers, SOC leads, interviewees | 31 | [PPTX](09-ciphertrust-manager-in-practice.pptx) | [PDF](09-ciphertrust-manager-in-practice.pdf) | ✅ Built |
 
-Batches are reviewed against the guides before the next batch starts (DESIGN.md §5.1). The full set will ship as a **v1.2.0** release asset after final-PDF approval.
+Batches are reviewed against the guides before the next batch starts (DESIGN.md §5.1). Decks 00–07 ship as a **v1.2.0** release asset after final-PDF approval; the Thales decks (08–09) ship with **v1.3.0**.
 
 ## How to use
 
