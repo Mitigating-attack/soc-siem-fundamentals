@@ -33,7 +33,7 @@ A note on response. Several rules in this pack describe activity that should tri
 - **Detects:** Stopping, uninstalling, or reconfiguring backup agents; deleting backup jobs, catalogs, or repositories; or mass deletion inside backup storage locations.
 - **Why it matters:** Modern ransomware groups hunt backups before encrypting, because a victim with clean backups rarely pays. Tampering with the backup agent is an early warning that fires before the first file is encrypted.
 - **Log source & key fields:** EDR process/service telemetry, Windows System log Event ID **7045** (service installed) and service-stop events, backup-platform audit logs (job deleted, repository modified, retention shortened). Fields: `process_name`, `service_name`, `backup_job_id`, `user`, `host`, action type. Alert on any backup-job or catalog deletion outside the backup console's own admin accounts.
-- **MITRE ATT&CK:** T1490 — Inhibit System Recovery; T1562.001 — Impair Defenses: Disable or Modify Tools.
+- **MITRE ATT&CK:** T1490 — Inhibit System Recovery; T1685 — Impair Defenses: Disable or Modify Tools.
 - **False positives:** Legitimate backup reconfiguration and retention-policy changes by backup administrators. Route changes through change tickets and alert on anything without one; the backup console's audit log is the source of truth for *who* made the change.
 
 ## 5. Antivirus or EDR service stopped
@@ -41,7 +41,7 @@ A note on response. Several rules in this pack describe activity that should tri
 - **Detects:** Security product services (antivirus, EDR sensor, host firewall) being stopped, disabled, or set to manual/disabled start type.
 - **Why it matters:** Attackers disable defences before running the noisy parts of an intrusion. A sensor going quiet on one host — especially a server — is rarely a coincidence.
 - **Log source & key fields:** Windows System log service-control events, EDR health/tamper telemetry, Windows Security **4697** / System **7045** for service changes. Fields: `service_name`, `service_state`, `start_type`, `user`, `host`, `process_name` that requested the change. Also alert on sensor heartbeat loss: a host that stops reporting while still answering on the network.
-- **MITRE ATT&CK:** T1562.001 — Impair Defenses: Disable or Modify Tools.
+- **MITRE ATT&CK:** T1685 — Impair Defenses: Disable or Modify Tools.
 - **False positives:** Product upgrades, maintenance windows, and troubleshooting by IT. Tamper-protection features in modern EDRs block most unauthorised stops outright — when this rule fires despite tamper protection, treat it as high severity.
 
 ## 6. EDR tampering via vulnerable-driver load (BYOVD indicator)
@@ -49,7 +49,7 @@ A note on response. Several rules in this pack describe activity that should tri
 - **Detects:** Loading of a known-vulnerable signed driver, or any new kernel driver loaded outside the approved driver inventory — the "bring your own vulnerable driver" technique used to kill EDR sensors from kernel level.
 - **Why it matters:** Because the driver is legitimately signed, Windows loads it; the attacker then abuses its flaw to terminate protected security processes. The driver load is often the last visible step before the sensor dies.
 - **Log source & key fields:** Sysmon Event ID **6** (DriverLoaded) or EDR driver-load telemetry. Fields: `driver_path`, `driver_hash`, `signer`, `signature_status`, `host`, `user`. Alert on drivers whose hashes appear on public vulnerable-driver blocklists (for example Microsoft's recommended driver block rules) and on any unsigned or first-seen driver on servers.
-- **MITRE ATT&CK:** T1562.001 — Impair Defenses: Disable or Modify Tools; T1068 — Exploitation for Privilege Escalation.
+- **MITRE ATT&CK:** T1685 — Impair Defenses: Disable or Modify Tools; T1068 — Exploitation for Privilege Escalation.
 - **False positives:** Legitimate hardware and peripheral driver installs. Maintain an approved-driver inventory by hash; new hardware rollouts should arrive through your device-management platform, not ad-hoc installs.
 
 ## 7. LSASS access from an unsigned or unusual process

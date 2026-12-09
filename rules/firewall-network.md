@@ -95,7 +95,7 @@
 - **Detects:** A log source going quiet — the firewall's event volume dropping to zero or far below its baseline.
 - **Why it matters:** A silent firewall is a blind SOC. Attackers disable logging before attacking; a crashed collector has the same effect. Either way, the SOC is flying blind and must know immediately.
 - **Log source & key fields:** The SIEM's own ingestion metrics: events per minute per source, compared against a rolling baseline. Alert when a source drops to zero for a defined period (e.g. 10 minutes) or falls below a threshold.
-- **MITRE ATT&CK:** T1562.002 — Impair Defenses: Disable Windows Event Logging (the behaviour — disabling logging — applies to any log source, not only Windows).
+- **MITRE ATT&CK:** T1685.001 — Impair Defenses: Disable Windows Event Logging (the behaviour — disabling logging — applies to any log source, not only Windows).
 - **False positives:** Planned maintenance and network outages. Correlate with the change calendar; anything unplanned is treated as an incident until proven otherwise.
 
 ## Implementing these rules

@@ -95,7 +95,7 @@
 - **Detects:** The Windows Security log being cleared — an attacker destroying evidence.
 - **Why it matters:** There is almost no legitimate reason to clear the Security log. When it happens during an incident, it is a deliberate attempt to hide what was done.
 - **Log source & key fields:** Windows Security log. Event ID **1102** (the audit log was cleared), fields `SubjectUserName`, `SubjectDomainName`. Note: the event itself is written *after* the clear — it is the first record in the freshly emptied log — so it survives in the forwarded copy if logs are shipped to the SIEM in real time; another reason to forward logs rather than read them locally.
-- **MITRE ATT&CK:** T1070.001 — Indicator Removal: Clear Windows Event Logs.
+- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
 - **False positives:** Very few. Occasionally an administrator clearing logs during troubleshooting — treat any occurrence as high severity and confirm with the admin.
 
 ## 13. Audit policy changed
@@ -103,7 +103,7 @@
 - **Detects:** The audit policy being weakened — categories of auditing turned off, so future activity stops being recorded.
 - **Why it matters:** Attackers turn off auditing before doing the things they don't want recorded. A policy change is often the first step of a longer intrusion, and it blinds every rule that depends on those events.
 - **Log source & key fields:** Windows Security log. Event ID **4719** (system audit policy was changed), fields `SubjectUserName`, `Category`, `Subcategory`, `Changes`. Alert on any change that disables a subcategory.
-- **MITRE ATT&CK:** T1562.002 — Impair Defenses: Disable Windows Event Logging.
+- **MITRE ATT&CK:** T1685.001 — Impair Defenses: Disable Windows Event Logging.
 - **False positives:** Legitimate Group Policy changes by administrators. Require a change ticket or an approved change window; anything outside those is an alert.
 
 ## 14. New external device connected

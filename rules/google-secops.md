@@ -230,7 +230,7 @@ rule secops_shadow_copy_deletion {
 - **Detects:** Windows Security audit log cleared (Event ID 1102) or audit policy changed to stop logging key categories.
 - **Why it matters:** Clearing logs is an anti-forensics step attackers take to erase evidence; a cleared log on a server is rarely legitimate and often marks the boundary of what you can still reconstruct (Windows pack).
 - **UDM fields:** `metadata.event_type` for the audit-log event as your Windows parser maps it (commonly a `GENERIC_EVENT`/`SETTING_MODIFICATION` with the Windows event ID preserved in `metadata.product_event_type` or `additional.fields`). Match on the product event type `1102` and the host.
-- **MITRE ATT&CK:** T1070.001 — Indicator Removal: Clear Windows Event Logs.
+- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
 - **False positives:** Log-rotation tooling on poorly sized event logs, and administrators troubleshooting. Both are rare on servers; investigate every occurrence and fix log sizing so rotation never needs a clear.
 
 ```yara
@@ -239,7 +239,7 @@ rule secops_audit_log_cleared {
     author = "SOC & SIEM Fundamentals"
     description = "Windows Security audit log cleared (Event ID 1102)"
     severity = "High"
-    mitre_attack_technique = "T1070.001"
+    mitre_attack_technique = "T1685.005"
 
   events:
     $e.metadata.vendor_name = "Microsoft"

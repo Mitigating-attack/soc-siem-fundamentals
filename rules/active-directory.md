@@ -103,7 +103,7 @@
 - **Detects:** The Security event log being cleared on a domain controller — the most dangerous log-clearing event in the environment, because the DC's log is the record of every authentication in the network.
 - **Why it matters:** Clearing the DC's log destroys the evidence of everything that happened before it — and it happens right before, or right after, the attacker's main action.
 - **Log source & key fields:** Security event 1102 (the audit log was cleared) on a domain controller. Fields: the account that cleared it. **Note:** event 1102 is written *after* the log is cleared, so it survives if logs are forwarded in real time — another reason to forward DC logs immediately.
-- **MITRE ATT&CK:** T1070.001 — Indicator Removal: Clear Windows Event Logs.
+- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
 - **False positives:** Legitimate log maintenance by administrators. On a domain controller, there is almost no legitimate reason to clear the Security log — treat it as high severity by default.
 
 ## 14. New domain controller promoted

@@ -199,7 +199,7 @@ Tuning: granted-access masks vary by tool and Windows build — baseline the mas
 - **Detects:** The Windows Security event log being cleared (Event ID 1102).
 - **Why it matters:** Almost no legitimate reason exists; during an incident it is deliberate evidence destruction (Windows pack Rule 12). The 1102 event itself survives in forwarded copies — one more reason to forward in real time.
 - **Log source & key fields:** Windows Security EventChannel; `win.system.eventID`, `win.eventdata.subjectUserName`. Anchored on stock base rule **60000** (windows_eventchannel) so it survives per-event SID drift — check for an existing stock 1102 rule first (verify current).
-- **MITRE ATT&CK:** T1070.001 — Indicator Removal: Clear Windows Event Logs.
+- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
 - **False positives:** Rare admin troubleshooting. Treat every occurrence as high severity and confirm with the admin.
 
 ```xml
@@ -208,7 +208,7 @@ Tuning: granted-access masks vary by tool and Windows build — baseline the mas
     <if_sid>60000</if_sid>
     <field name="win.system.eventID">^1102$</field>
     <description>Windows Security audit log cleared by $(win.eventdata.subjectUserName)</description>
-    <mitre><id>T1070.001</id></mitre>
+    <mitre><id>T1685.005</id></mitre>
     <group>attack,defense_evasion,</group>
   </rule>
 </group>

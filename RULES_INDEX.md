@@ -1,6 +1,6 @@
 # Rules Index
 
-Stable, citable IDs for every explained detection in this repository. Cite a rule as e.g. `SOC-WIN-007` in tickets, reports, and pull requests; IDs never change when titles are edited. MITRE ATT&CK IDs are as cited in each pack (ATT&CK v20 renumbered a few defense-impairment techniques — Sigma files carry the current IDs).
+Stable, citable IDs for every explained detection in this repository. Cite a rule as e.g. `SOC-WIN-007` in tickets, reports, and pull requests; IDs never change when titles are edited. MITRE ATT&CK IDs pin **ATT&CK v20** throughout (v20 renumbered the defense-impairment family: T1070.001 → T1685.005, T1562.001 → T1685, T1562.002 → T1685.001; packs, index and Sigma files all carry the v20 IDs).
 **Total: 137 platform-neutral detections across 10 packs, plus 44 platform implementations in 4 dialect packs (counted separately — translations, not new detections).**
 
 ## Windows (`rules/windows.md`)
@@ -18,8 +18,8 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-WIN-009 | Scheduled task created or updated | T1053.005 |
 | SOC-WIN-010 | New account created and added to an admin group | T1136.001 |
 | SOC-WIN-011 | Account lockout burst | T1110.003, T1110.001 |
-| SOC-WIN-012 | Security audit log cleared | T1070.001 |
-| SOC-WIN-013 | Audit policy changed | T1562.002 |
+| SOC-WIN-012 | Security audit log cleared | T1685.005 |
+| SOC-WIN-013 | Audit policy changed | T1685.001 |
 | SOC-WIN-014 | New external device connected | T1091 |
 | SOC-WIN-015 | Unapproved remote-access tool installed or run | T1219 |
 
@@ -38,7 +38,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-LIN-009 | Kernel module loaded | T1547.006 |
 | SOC-LIN-010 | Password or shadow file read | T1003.008 |
 | SOC-LIN-011 | Shell history cleared or timestamps altered | T1070.003, T1070.006 |
-| SOC-LIN-012 | Audit daemon stopped or disabled | T1562.002 |
+| SOC-LIN-012 | Audit daemon stopped or disabled | T1685.001 |
 
 ## Firewall & Network (`rules/firewall-network.md`)
 
@@ -55,7 +55,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-FW-009 | DNS tunnelling indicators | T1048.003, T1071.004 |
 | SOC-FW-010 | Beaconing (regular callbacks to an external host) | T1071.001 |
 | SOC-FW-011 | VPN login anomalies | T1110.001, T1078 |
-| SOC-FW-012 | Firewall or collector stops sending logs | T1562.002 |
+| SOC-FW-012 | Firewall or collector stops sending logs | T1685.001 |
 
 ## WAF & Web Application (`rules/waf-web-application.md`)
 
@@ -127,7 +127,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-AD-010 | SID History injected (event 4765) | T1134.005 |
 | SOC-AD-011 | Password spray against the domain | T1110.003 |
 | SOC-AD-012 | NTLM relay indicators (unusual NTLM authentication) | T1557.002 |
-| SOC-AD-013 | Domain controller security log cleared | T1070.001 |
+| SOC-AD-013 | Domain controller security log cleared | T1685.005 |
 | SOC-AD-014 | New domain controller promoted | T1207 |
 
 ## Web Application (`rules/web-application.md`)
@@ -177,9 +177,9 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-EDR-001 | Shadow copy deletion | T1490 |
 | SOC-EDR-002 | Mass file rename or extension change | T1486 |
 | SOC-EDR-003 | High-entropy file-write burst (encryption behaviour) | T1486 |
-| SOC-EDR-004 | Backup-agent tampering or backup-job deletion | T1490, T1562.001 |
-| SOC-EDR-005 | Antivirus or EDR service stopped | T1562.001 |
-| SOC-EDR-006 | EDR tampering via vulnerable-driver load (BYOVD indicator) | T1562.001, T1068 |
+| SOC-EDR-004 | Backup-agent tampering or backup-job deletion | T1490, T1685 |
+| SOC-EDR-005 | Antivirus or EDR service stopped | T1685 |
+| SOC-EDR-006 | EDR tampering via vulnerable-driver load (BYOVD indicator) | T1685, T1068 |
 | SOC-EDR-007 | LSASS access from an unsigned or unusual process | T1003.001 |
 | SOC-EDR-008 | Process injection indicators | T1055, T1055.001, T1055.002, T1055.012 |
 | SOC-EDR-009 | LOLBin abuse patterns | T1218, T1105 |
@@ -200,7 +200,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-GSEC-004 | MFA fatigue (push bombing) | T1621 |
 | SOC-GSEC-005 | LSASS memory access | T1003.001 |
 | SOC-GSEC-006 | Shadow copy deletion | T1490 |
-| SOC-GSEC-007 | Audit log cleared | T1070.001 |
+| SOC-GSEC-007 | Audit log cleared | T1685.005 |
 | SOC-GSEC-008 | New member added to a privileged group | T1098, T1098.007 |
 | SOC-GSEC-009 | DNS tunnelling indicators | T1071.004, T1048.003 |
 | SOC-GSEC-010 | Beaconing to a rare external destination | T1071.001, T1571 |
@@ -219,7 +219,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-QRADAR-004 | Password spraying across many accounts | T1110.003 |
 | SOC-QRADAR-005 | MFA fatigue (push-bombing) | T1621 |
 | SOC-QRADAR-006 | LSASS credential access | T1003.001 |
-| SOC-QRADAR-007 | Audit log cleared | T1070.001 |
+| SOC-QRADAR-007 | Audit log cleared | T1685.005 |
 | SOC-QRADAR-008 | Privileged group membership added | T1098 |
 | SOC-QRADAR-009 | DNS tunnelling indicators | T1071.004 |
 | SOC-QRADAR-010 | Large outbound data transfer | T1048 |
@@ -234,7 +234,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-FORTI-004 | Password spraying across many accounts | T1110.003 |
 | SOC-FORTI-005 | MFA fatigue (push bombing) | T1621 |
 | SOC-FORTI-006 | LSASS memory access | T1003.001 |
-| SOC-FORTI-007 | Audit log cleared | T1070.001 |
+| SOC-FORTI-007 | Audit log cleared | T1685.005 |
 | SOC-FORTI-008 | New member added to a privileged group | T1098 |
 | SOC-FORTI-009 | DNS tunnelling indicators | T1071.004 |
 | SOC-FORTI-010 | Large outbound data transfer | T1048 |
@@ -248,7 +248,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-WAZUH-003 | Outbound connection to a known-bad IP (U3) | T1071.001 |
 | SOC-WAZUH-004 | Password spraying across many accounts | T1110.003 |
 | SOC-WAZUH-005 | LSASS process access (credential dumping) | T1003.001 |
-| SOC-WAZUH-006 | Security audit log cleared | T1070.001 |
+| SOC-WAZUH-006 | Security audit log cleared | T1685.005 |
 | SOC-WAZUH-007 | Member added to a privileged group | T1098 |
 | SOC-WAZUH-008 | DNS tunnelling indicators | T1071.004 |
 | SOC-WAZUH-009 | Large outbound data transfer (possible exfiltration) | T1048.003 |

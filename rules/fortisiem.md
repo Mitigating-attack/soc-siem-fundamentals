@@ -101,7 +101,7 @@ A note on severity: single-event, high-confidence rules (5–8) are Critical/Hig
 - **Detects:** Windows Security audit log cleared (Event ID 1102) or audit policy changed to stop logging key categories (4719).
 - **Why it matters:** Clearing logs is an anti-forensics step attackers take to erase evidence; a cleared log on a server is rarely legitimate and often marks the boundary of what you can still reconstruct (Windows pack Rule 12).
 - **FortiSIEM fields & eventType:** `eventType` for Windows 1102 (and 4719 variant — verify current strings); `hostName`, `user` (who cleared it).
-- **MITRE ATT&CK:** T1070.001 — Indicator Removal: Clear Windows Event Logs.
+- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
 - **False positives:** Log-rotation tooling on poorly sized event logs, and administrators troubleshooting. Both are rare on servers; investigate every occurrence and fix log sizing so rotation never needs a clear.
 
 **Subpattern spec:**

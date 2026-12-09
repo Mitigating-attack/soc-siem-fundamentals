@@ -77,7 +77,7 @@ One lifecycle, four toolboxes. The stages: **idea → data check → write → t
 
 Each platform tags rules differently — SecOps `meta.mitre_attack_technique`; QRadar via the Use Case Manager app (verify current); FortiSIEM technique tags on rules; Wazuh `<mitre><id>` in rule XML — but the *method* should be one:
 
-1. **Pin the ATT&CK version** for the section (state it in the [section index](README.md); ATT&CK releases ~2×/year and IDs move — e.g. group-add is T1098.007 in recent versions).
+1. **Pin the ATT&CK version** for the section — this repo pins **ATT&CK v20** (stated in the [section index](README.md); ATT&CK releases ~2×/year and IDs move — v20 renumbered the defense-impairment family, e.g. T1070.001 → T1685.005).
 2. **Map from the rule packs.** Every rule in `rules/*.md` carries a `**MITRE ATT&CK:**` line; `python3 tools/attack_layer.py .` generates a Navigator layer (documented coverage).
 3. **Count only tested coverage.** A technique is "covered" when data flows, a rule is live, *and* its benign-trigger test passes. Rule-exists ≠ covered.
 4. **Diff documented vs deployed.** Export live rules per platform, aggregate the same way; the gap is your deployment backlog. Compare against a threat-informed priority list (techniques your relevant actors use) for the real gap list.

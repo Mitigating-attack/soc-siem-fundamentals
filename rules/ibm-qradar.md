@@ -178,7 +178,7 @@ LAST 7 DAYS
 - **Detects:** Windows Security log cleared (1102), audit-policy change (4719), or Sysmon/service log tampering events; Linux equivalents (`auditd` stop, journal vacuum) where DSMs expose them.
 - **Why it matters:** Log clearing is anti-forensics performed *because* something worth hiding already happened; treat as high severity even standing alone, and hunt backwards from it.
 - **QRadar fields & QID category:** `username`, `destinationip`; audit/log-management categories (1102/4719-class QIDs — verify DSM mapping).
-- **MITRE ATT&CK:** T1070.001 — Indicator Removal: Clear Windows Event Logs.
+- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
 - **False positives:** Legitimate log maintenance, log-rollover misconfigurations, image/sysprep processes. Guard with change-window hosts and named admin accounts.
 
 **CRE spec**
