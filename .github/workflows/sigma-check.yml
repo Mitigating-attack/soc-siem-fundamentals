@@ -1,0 +1,23 @@
+name: Sigma check
+
+on:
+  push:
+    paths:
+      - "sigma/**"
+      - ".github/workflows/sigma-check.yml"
+  pull_request:
+    paths:
+      - "sigma/**"
+
+jobs:
+  sigma-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install sigma-cli
+        run: pip install sigma-cli
+      - name: Validate Sigma rules
+        run: sigma check sigma/
