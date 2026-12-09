@@ -18,7 +18,7 @@ You do not need a lab, a SIEM licence, or prior security experience to start. Yo
 | **1. Foundations** | Guides 01–02 | You can explain what a SOC does and how a SIEM turns logs into alerts |
 | **2. Data plumbing** | Guides 03–06 | You understand parsing, normalization, log sources, and syslog — why detections silently break |
 | **3. Detection craft** | Guides 07–08 | You can write, test, and tune a detection rule and explain its false positives |
-| **4. Rule packs** | Windows → Email & Phishing → Entra ID → Linux → Firewall → AD → Azure → WAF/Web → EDR & Ransomware | You can reason about 137 real detections across endpoint, identity, network, cloud, email, and ransomware early warnings |
+| **4. Rule packs** | Windows → Email & Phishing → India Lures → Entra ID → Linux → Firewall → AD → Azure → WAF/Web → EDR & Ransomware | You can reason about 153 real detections across endpoint, identity, network, cloud, email, and ransomware early warnings |
 | **5. Proof & practice** | Sigma conversions + Interview Playbook | You can convert detections to a real SIEM language and answer interview questions from understanding |
 
 Work through the phases in order. The rule packs assume the vocabulary of the guides; skipping Phase 2 is the single most common reason beginners find detections confusing.
@@ -46,7 +46,7 @@ Work through the phases in order. The rule packs assume the vocabulary of the gu
 
 **Practise:** Pick one rule from any pack (start with Windows Rule 1, brute-force logon that succeeded) and rewrite it as: **source → filter → grouping/window → threshold → severity**. Then write two sentences on how you would tune it for a 50-person company versus a 50,000-person bank. Same detection, different baseline — that judgement is the job.
 
-## Phase 4 — Rule packs (137 explained detections)
+## Phase 4 — Rule packs (153 explained detections)
 
 Read the packs in this order. It is deliberately *not* the file order: it follows the path an attack usually takes (email → identity → endpoint → network → directory → cloud → web), so each pack's detections make the next pack's story easier to follow.
 
@@ -54,6 +54,7 @@ Read the packs in this order. It is deliberately *not* the file order: it follow
 |-------|------|----------|-------------------------|
 | 1 | [Windows](../rules/windows.md) (15) | The endpoint vocabulary everything else reuses: logons, processes, services, tasks | Convert Rules 1, 5, and 7 to your SIEM's language by hand; compare with the [Sigma versions](../sigma/windows/) |
 | 2 | [Email & Phishing](../rules/email-phishing.md) (15) | How most intrusions start; authentication (SPF/DKIM/DMARC) before content | Take a real phishing email you have received (headers only) and score it against Rules 1–6 |
+| 2b | [Email & Phishing: India Lures](../rules/email-phishing-india-lures.md) (16) | The lures that *pass* authentication because the attacker owns the domain: KYC threats, UPI collect-request fraud, digital arrest | Run `tools/india_phish_detector.py` on the test corpora, then write one lure of your own and check whether the negation guards hold |
 | 3 | [Microsoft Entra ID](../rules/entra-id.md) (15) | Cloud identity: impossible travel, MFA fatigue, token theft, consent phishing | Trace one attack story across packs: phishing (Email Rule 12) → token replay (Entra Rule 7) → mailbox forwarding (Email Rule 14) |
 | 4 | [Linux](../rules/linux.md) (12) | SSH, sudo, cron/systemd persistence, auditd | Map each Linux rule to its Windows equivalent (e.g. cron persistence ↔ scheduled tasks) and note what differs |
 | 5 | [Firewall & Network](../rules/firewall-network.md) (12) | Scans, exfiltration, DNS tunnelling, beaconing | For one rule, list the exact fields you would need from a firewall and what breaks if NAT hides the real source |
@@ -106,7 +107,7 @@ Consistency beats intensity. A sustainable rhythm for someone studying alongside
 | Fri | Other half of the pack + one hand-written SIEM conversion |
 | Sun | 30 min review: re-read your notes, answer 5 Playbook questions aloud, note gaps |
 
-At that pace: guides in ~8 weeks (or ~4 if you add a second guide on Wednesdays), all 137 rules in ~10 more weeks, with Sigma conversions and interview practice woven through the second half. Faster is fine; skipping the practice steps is not — they are where the learning actually happens.
+At that pace: guides in ~8 weeks (or ~4 if you add a second guide on Wednesdays), all 153 rules in ~10 more weeks, with Sigma conversions and interview practice woven through the second half. Faster is fine; skipping the practice steps is not — they are where the learning actually happens.
 
 ## How to know you are ready for the next step
 

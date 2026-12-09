@@ -1,7 +1,7 @@
 # Rules Index
 
 Stable, citable IDs for every explained detection in this repository. Cite a rule as e.g. `SOC-WIN-007` in tickets, reports, and pull requests; IDs never change when titles are edited. MITRE ATT&CK IDs pin **ATT&CK v20** throughout (ATT&CK v19 revoked the T1562 Impair Defenses family into Defense Impairment, TA0112, and v20 carries the new IDs: T1070.001 → T1685.005, T1070.002 → T1685.006, T1562.001 → T1685, T1562.002 → T1685.001, T1562.004 → T1686, T1562.007 → T1686.001, T1562.008 → T1685.002, T1562.012 → T1685.004; packs, index and Sigma files all carry the v20 IDs).
-**Total: 137 platform-neutral detections across 10 packs, plus 44 platform implementations in 4 dialect packs (counted separately — translations, not new detections).**
+**Total: 153 platform-neutral detections across 11 packs, plus 44 platform implementations in 4 dialect packs (counted separately — translations, not new detections).**
 
 ## Windows (`rules/windows.md`)
 
@@ -169,6 +169,27 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-EMAIL-013 | BEC payment-request language | T1566, T1657, T1036 |
 | SOC-EMAIL-014 | Mailbox forwarding rule created (Exchange / Entra) | T1114.003, T1098.002 |
 | SOC-EMAIL-015 | Mass-mailing from a single account | T1586.002, T1566, T1078.004 |
+
+## Email & Phishing: India Lures (`rules/email-phishing-india-lures.md`)
+
+| ID | Rule | MITRE ATT&CK |
+|----|------|--------------|
+| SOC-INPHISH-001 | KYC-update threat with action link/call | T1566, T1036 |
+| SOC-INPHISH-002 | UPI collect-request / PIN-to-receive pattern | T1566, T1657 |
+| SOC-INPHISH-003 | Electricity-disconnect deadline lure | T1566, T1036 |
+| SOC-INPHISH-004 | Courier/customs parcel hook + payment/action | T1566, T1036 |
+| SOC-INPHISH-005 | Tax-refund lure with urgency + action | T1566, T1657 |
+| SOC-INPHISH-006 | Job/task earning lure asking for a fee | T1566, T1657 |
+| SOC-INPHISH-007 | APK / screen-share install in a support context | T1566.001, T1204.002, T1219 |
+| SOC-INPHISH-008 | OTP/PIN solicitation | T1566, T1621 |
+| SOC-INPHISH-009 | Brand claimed, URL host not official | T1566.002, T1036 |
+| SOC-INPHISH-010 | Institution claimed, sender is a personal mobile number | T1566, T1036 |
+| SOC-INPHISH-011 | Law-enforcement impersonation with arrest threat (digital arrest) | T1566, T1036, T1657 |
+| SOC-INPHISH-012 | SIM-swap verification pretext | T1566, T1036, T1621 |
+| SOC-INPHISH-013 | Rewards-points / card-limit lure | T1566.002, T1036, T1598.003 |
+| SOC-INPHISH-014 | Wrong-transfer refund request | T1566, T1657 |
+| SOC-INPHISH-015 | Bank/card details solicited by link or callback | T1566.002, T1598.003, T1657 |
+| SOC-INPHISH-016 | E-challan payment lure | T1566.002, T1036, T1657 |
 
 ## EDR & Ransomware Early Warnings (`rules/edr-ransomware.md`)
 

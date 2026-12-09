@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Sigma check](https://github.com/Mitigating-attack/soc-siem-fundamentals/actions/workflows/sigma-check.yml/badge.svg)](https://github.com/Mitigating-attack/soc-siem-fundamentals/actions/workflows/sigma-check.yml)
-[![Detection rules](https://img.shields.io/badge/detections-137_%2B_44_platform_impl-blue.svg)](RULES_INDEX.md)
+[![Detection rules](https://img.shields.io/badge/detections-153_%2B_44_platform_impl-blue.svg)](RULES_INDEX.md)
 [![Sigma rules](https://img.shields.io/badge/sigma_rules-20-orange.svg)](sigma/)
 [![Latest release](https://img.shields.io/github/v/release/Mitigating-attack/soc-siem-fundamentals)](https://github.com/Mitigating-attack/soc-siem-fundamentals/releases)
 [![Good first issues](https://img.shields.io/github/issues/Mitigating-attack/soc-siem-fundamentals/good%20first%20issue)](https://github.com/Mitigating-attack/soc-siem-fundamentals/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
@@ -29,7 +29,7 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 
 ## The guides
 
-Part numbering: 01–08 core guides, 09 SIEM Platforms, 10–19 rule packs, 20–23 platform-implementation (dialect) packs, 24 Thales, 25 Authentication, 26 Encryption.
+Part numbering: 01–08 core guides, 09 SIEM Platforms, 10–19 rule packs (plus the Part 18 companion pack, India Lures), 20–23 platform-implementation (dialect) packs, 24 Thales, 25 Authentication, 26 Encryption.
 
 | # | Guide | What it covers |
 |---|-------|----------------|
@@ -46,7 +46,7 @@ Part numbering: 01–08 core guides, 09 SIEM Platforms, 10–19 rule packs, 20�
 | 25 | [Authentication: From Passwords to Passkeys](guides/authentication/README.md) | Every authentication mechanism traditional → modern: passwords/OTP/biometrics, MFA + certificates, Kerberos + NTLM (AD events 4768/4769/4771/4776), SAML/OAuth/OIDC, FIDO2 passkeys and Zero Trust identity — organised as a weakness → attack → successor chain with verified incidents (LinkedIn 2012, Uber 2022, SolarWinds Golden SAML) and a SOC playbook mapped to the AD/Entra rule packs. |
 | 26 | [Encryption: DES to Post-Quantum](guides/encryption/README.md) | Every encryption mechanism traditional → modern: AES modes (ECB/CBC/GCM) + ChaCha20, RSA/ECC + hybrid encryption, hashing/signatures/PKI, TLS 1.3 + key management (envelope/KMS/HSM), data protection at rest/in transit/in use, post-quantum ML-KEM/ML-DSA — organised as a weakness → attack → successor chain with verified incidents (Deep Crack 1998, POODLE, ROBOT, Flame, SHAttered) and a SOC playbook mapped to the network/WAF/ransomware rule packs. |
 
-## The rule packs — 137 explained detections + platform implementations
+## The rule packs — 153 explained detections + platform implementations
 
 | Pack | Rules | Highlights |
 |------|-------|------------|
@@ -59,6 +59,7 @@ Part numbering: 01–08 core guides, 09 SIEM Platforms, 10–19 rule packs, 20�
 | [Active Directory](rules/active-directory.md) | 14 | Kerberoasting, golden ticket, DCSync, DCShadow, NTLM relay |
 | [Web Application](rules/web-application.md) | 15 | Account takeover, session hijacking, bulk data access, payment anomalies |
 | [Email & Phishing](rules/email-phishing.md) | 15 | SPF/DKIM/DMARC, lookalike domains, BEC, credential harvesting, mailbox forwarding |
+| [Email & Phishing: India Lures](rules/email-phishing-india-lures.md) | 16 | KYC threats, UPI collect-request fraud, electricity-disconnect deadlines, digital arrest, e-challan scams — companion to the Email pack, with a reference detector in `tools/` |
 | [EDR & Ransomware Early Warnings](rules/edr-ransomware.md) | 15 | Shadow-copy deletion, mass encryption behaviour, backup/EDR tampering, injection, ransom notes |
 | [Google SecOps (YARA-L)](rules/google-secops.md) | 14 impl. | The detections above as YARA-L 2.0: brute-force correlation, impossible travel, MFA fatigue, LSASS, DNS tunnelling, TI match, risk accumulation |
 | [IBM QRadar](rules/ibm-qradar.md) | 10 impl. | CRE rules, building blocks and AQL equivalents |
@@ -71,7 +72,7 @@ Part numbering: 01–08 core guides, 09 SIEM Platforms, 10–19 rule packs, 20�
 
 ## Learning path
 
-New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): a five-phase roadmap (foundations → data plumbing → detection craft → 137 rule-pack detections + platform implementations → Sigma + interview practice) with a practice step after every guide and pack, a realistic weekly cadence, and readiness checks. Honest scope: it builds demonstrable skill; it does not promise anyone a job.
+New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): a five-phase roadmap (foundations → data plumbing → detection craft → 153 rule-pack detections + platform implementations → Sigma + interview practice) with a practice step after every guide and pack, a realistic weekly cadence, and readiness checks. Honest scope: it builds demonstrable skill; it does not promise anyone a job.
 
 ## Companion material
 
