@@ -6,12 +6,14 @@ labels: new-rule, good first issue
 
 **Pack:**
 
+**Proposed ID (next free in pack):**
+
 **Detects:**
 
 **Why it matters:**
 
 **Log source & key fields:**
 
-**MITRE ATT&CK:**
+**MITRE ATT&CK (v20 ID + name):**
 
 **False positives:**

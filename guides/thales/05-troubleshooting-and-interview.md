@@ -203,7 +203,7 @@ Here, the audit log shows one registered web-tier host (203.0.113.20) failing ev
 
 You now know how the estate fails. Part B turns that knowledge into interview answers.
 
-## Part B. Interview bank: 42 questions in three tiers
+## Part B. Interview bank: 32 questions in three tiers
 
 Answer aloud before reading each model answer — they are gists, not scripts. **Final count: 42 questions** (Q1–Q42) — Q31–Q32 cover upgrades and rollback, Q33–Q42 add mTLS, KMIP log literacy, key biography, BYOK key-state incidents, stolen client certificates, custody proof, KCV/TR-31, audit-log exhaustion, quantum readiness and the TDE rotation companion. Deeper practice: the [SOC Interview Playbook](https://github.com/Mitigating-attack/soc-interview-playbook).
 

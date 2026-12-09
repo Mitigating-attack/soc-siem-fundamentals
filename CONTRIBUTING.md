@@ -8,10 +8,10 @@ Thanks for helping improve this learning material. This repository is built for 
 2. **Copy the format (3 min).** For a Sigma conversion, copy any file in [`sigma/windows/`](sigma/windows/) as your template and follow the format spec in [`sigma/README.md`](sigma/README.md). For a rule correction, edit the pack file under [`rules/`](rules/) keeping the house format: Detects / Why it matters / Log source & key fields / MITRE ATT&CK / False positives.
 3. **Validate (2 min).** Sigma files must parse and pass validation:
    ```bash
-   pip install sigma-cli
-   sigma check sigma/
+   pip install "sigma-cli==4.1.2"
+   sigma check --fail-on-issues sigma/
    ```
-   The same check runs in CI on every pull request.
+   The same check runs in CI on every pull request that touches `sigma/`.
 4. **Open the PR (3 min).** One rule or one fix per PR. In the description, say what you changed and how you verified it (vendor doc, MITRE page, or `sigma check` output). Explain any place you narrowed an explained rule.
 
 That's it. Reviews aim to land within 24 hours, with specific, kind feedback — if a change needs work, you'll be told exactly what and why.
@@ -26,4 +26,4 @@ That's it. Reviews aim to land within 24 hours, with specific, kind feedback —
 
 ## Rule IDs
 
-Every rule has a stable ID in [`RULES_INDEX.md`](RULES_INDEX.md) (e.g. `SOC-WIN-007`). Reference the ID in issues and PRs so discussions stay unambiguous. New rules get the next free number in their pack.
+Every rule has a stable ID in [`RULES_INDEX.md`](RULES_INDEX.md) (e.g. `SOC-WIN-007`). Reference the ID in issues and PRs so discussions stay unambiguous. New rules get the next free number in their pack, and the RULES_INDEX total and README counts are updated in the same PR.

@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Sigma check](https://github.com/Mitigating-attack/soc-siem-fundamentals/actions/workflows/sigma-check.yml/badge.svg)](https://github.com/Mitigating-attack/soc-siem-fundamentals/actions/workflows/sigma-check.yml)
-[![Detection rules](https://img.shields.io/badge/detections-137_+_platform_impl-blue.svg)](RULES_INDEX.md)
+[![Detection rules](https://img.shields.io/badge/detections-137_%2B_44_platform_impl-blue.svg)](RULES_INDEX.md)
 [![Sigma rules](https://img.shields.io/badge/sigma_rules-20-orange.svg)](sigma/)
 [![Latest release](https://img.shields.io/github/v/release/Mitigating-attack/soc-siem-fundamentals)](https://github.com/Mitigating-attack/soc-siem-fundamentals/releases)
 [![Good first issues](https://img.shields.io/github/issues/Mitigating-attack/soc-siem-fundamentals/good%20first%20issue)](https://github.com/Mitigating-attack/soc-siem-fundamentals/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
@@ -12,7 +12,7 @@ A vendor-neutral training series that teaches security operations from zero — 
 ## Quick start
 
 1. **Learn:** follow the [learning path](guides/start-here.md) — guides first, then rule packs in order.
-2. **Deploy:** pick a rule from the [rules index](RULES_INDEX.md) (stable IDs like `SOC-WIN-007`), read its false positives, then convert its [Sigma version](sigma/) to your SIEM: `sigma convert -t splunk sigma/windows/win_lsass_process_access.yml`.
+2. **Deploy:** pick a rule from the [rules index](RULES_INDEX.md) (stable IDs like `SOC-WIN-007`), read its false positives, then convert its [Sigma version](sigma/) to your SIEM: `sigma plugin install splunk`, then `sigma convert -t splunk -p splunk_windows sigma/windows/win_lsass_process_access.yml`.
 3. **Contribute:** pick a [good first issue](https://github.com/Mitigating-attack/soc-siem-fundamentals/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) — the [10-minute path](CONTRIBUTING.md) walks you through your first PR.
 
 One full example — LSASS credential dumping (`SOC-WIN-007`, [Windows pack Rule 7](rules/windows.md)): a process opens LSASS with memory-read access (Sysmon Event ID 10, `GrantedAccess` 0x1010/0x1410…), the step every credential-dumping tool must take. Its Sigma version is [`sigma/windows/win_lsass_process_access.yml`](sigma/windows/win_lsass_process_access.yml), validated with `sigma check` (0 errors, 0 issues).
@@ -29,6 +29,8 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 
 ## The guides
 
+Part numbering: 01–08 core guides, 09 SIEM Platforms, 10–19 rule packs, 20–23 platform-implementation (dialect) packs, 24 Thales, 25 Authentication.
+
 | # | Guide | What it covers |
 |---|-------|----------------|
 | 01 | [SOC Structure & Roles](guides/01-soc-structure-and-roles.md) | What a SOC is, tiers and roles, shifts and SLAs. |
@@ -40,8 +42,8 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 | 07 | [Detection Rules Explained](guides/07-detection-rules-explained.md) | Rule anatomy and types, the rule lifecycle, false positives and tuning. |
 | 08 | [Analytical Rules & Use Cases](guides/08-analytical-rules-and-use-cases.md) | Use cases, cross-platform rule naming, default vs custom rules, fine-tuning. |
 | 09 | [SIEM Platforms](guides/siem-platforms/README.md) | Implementation guides for Google SecOps (+SOAR), IBM QRadar, FortiSIEM and Wazuh on one comparable template — architecture, integration, parsing, detection languages with worked examples, TI, UEBA, hunting, SOAR, roadmaps and migration. |
-| 21 | [Thales: Key Management & HSMs](guides/thales/README.md) | Fundamentals-first course on cryptography, HSMs and Thales CipherTrust Manager + Luna: key lifecycle, KMIP/PKCS#11, nine use cases (TDE, TLS, PKI, BYOK/HYOK, payments, backups), implementation with SIEM monitoring and three worked detections, troubleshooting and interview prep. |
-| 22 | [Authentication: From Passwords to Passkeys](guides/authentication/README.md) | Every authentication mechanism traditional → modern: passwords/OTP/biometrics, MFA + certificates, Kerberos + NTLM (AD events 4768/4769/4771/4776), SAML/OAuth/OIDC, FIDO2 passkeys and Zero Trust identity — organised as a weakness → attack → successor chain with verified incidents (LinkedIn 2012, Uber 2022, SolarWinds Golden SAML) and a SOC playbook mapped to the AD/Entra rule packs. |
+| 24 | [Thales: Key Management & HSMs](guides/thales/README.md) | Fundamentals-first course on cryptography, HSMs and Thales CipherTrust Manager + Luna: key lifecycle, KMIP/PKCS#11, ten use cases (TDE, TLS, code signing, PKI, BYOK/HYOK, secrets, payments, backups, and an end-to-end banking integration), implementation with SIEM monitoring and three worked detections, troubleshooting and interview prep. |
+| 25 | [Authentication: From Passwords to Passkeys](guides/authentication/README.md) | Every authentication mechanism traditional → modern: passwords/OTP/biometrics, MFA + certificates, Kerberos + NTLM (AD events 4768/4769/4771/4776), SAML/OAuth/OIDC, FIDO2 passkeys and Zero Trust identity — organised as a weakness → attack → successor chain with verified incidents (LinkedIn 2012, Uber 2022, SolarWinds Golden SAML) and a SOC playbook mapped to the AD/Entra rule packs. |
 
 ## The rule packs — 137 explained detections + platform implementations
 
@@ -72,7 +74,7 @@ New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): 
 
 ## Companion material
 
-- **Presentations** ([`presentations/`](presentations/README.md)): slide decks (PPTX + PDF, speaker notes sourced to the guides) teaching the SIEM Platforms, Thales, and Authentication sections — Decks 00–10 are live; the Thales decks (08–09) ship with v1.3.0.
+- **Presentations** ([`presentations/`](presentations/README.md)): slide decks (PPTX + PDF, speaker notes sourced to the guides) teaching the SIEM Platforms, Thales, and Authentication sections — Decks 00–10 are built and in the repo for preview. Decks 00–07 will ship as the v1.2.0 release, the Thales decks (08–09) with v1.3.0, and the Authentication deck (10) with a later release, each after final-PDF approval.
 - **SOC Interview Playbook** (sister repo): 100 interview Q&A built on these fundamentals.
 - **@redteamrevolution** (Instagram / YouTube / Facebook): a daily SOC series and Daily Threat Brief that teach from this material.
 

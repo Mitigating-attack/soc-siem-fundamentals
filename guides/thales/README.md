@@ -23,7 +23,7 @@
 | [02 CipherTrust Manager](02-ciphertrust-manager.md) | Architecture, domains, policies, KMIP, connectors, clustering † | ~50 min | 00, 01 |
 | [03 Use Cases](03-use-cases.md) | Ten problems (TDE, TLS, signing, PKI, BYOK/HYOK, files, secrets, payments, backup, and the banking end-to-end) → patterns + SOC angles | ~50 min | 01, 02 |
 | [04 Implementation](04-implementation.md) | Phase 0, deployment, ceremonies, HA/backup/DR, migration, upgrades, SIEM monitoring (D1–D3) | ~55 min | 02, 03 |
-| [05 Troubleshooting and Interview](05-troubleshooting-and-interview.md) | Fourteen failure-mode runbooks; 40+ interview questions in three tiers | ~45 min | 04; 00–03 |
+| [05 Troubleshooting and Interview](05-troubleshooting-and-interview.md) | Fourteen failure-mode runbooks; 32 interview questions in three tiers | ~45 min | 04; 00–03 |
 
 ## Rosetta table: same idea, different names
 
