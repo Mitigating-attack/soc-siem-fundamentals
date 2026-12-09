@@ -12,8 +12,8 @@ Slide decks that teach this repo's content, led by the [SIEM Platforms](../guide
 | 01 | **Google SecOps**: UDM, YARA-L and Hunting Backwards | Analysts, detection engineers | 28 | [PPTX](01-google-secops.pptx) | [PDF](01-google-secops.pdf) | ✅ Built (Batch B) |
 | 02 | **Google SecOps SOAR**: Where Detections Become Work | SOC leads, tier-2/3, SOAR engineers | 24 | [PPTX](02-google-secops-soar.pptx) | [PDF](02-google-secops-soar.pdf) | ✅ Built (Batch D) |
 | 03 | **IBM QRadar (on-prem)**: Offenses, Building Blocks and AQL | QRadar operators, interviewees | 28 | [PPTX](03-ibm-qradar.pptx) | [PDF](03-ibm-qradar.pdf) | ✅ Built (Batch B) |
-| 04 | **FortiSIEM**: A SIEM That Knows What Things Are | Fortinet estates, MSSPs | 27 | — | — | Planned (Batch C) |
-| 05 | **Wazuh**: The Free SIEM You Can Test at Home | Students, home-labbers, SMBs | 28 | — | — | Planned (Batch C) |
+| 04 | **FortiSIEM**: A SIEM That Knows What Things Are | Fortinet estates, MSSPs | 27 | [PPTX](04-fortisiem.pptx) | [PDF](04-fortisiem.pdf) | ✅ Built (Batch C) |
+| 05 | **Wazuh**: The Free SIEM You Can Test at Home | Students, home-labbers, SMBs | 28 | [PPTX](05-wazuh.pptx) | [PDF](05-wazuh.pdf) | ✅ Built (Batch C) |
 | 06 | **The Detection Is the Idea**: One Rule, Five Dialects | Detection engineers, contributors | 23 | [PPTX](06-detection-engineering.pptx) | [PDF](06-detection-engineering.pdf) | ✅ Built (Batch D) |
 | 07 | **From Repo to Offer**: SOC Career & Interview Prep | Job-seekers (L1/L2), career-switchers | 20 | [PPTX](07-soc-career-interview-prep.pptx) | [PDF](07-soc-career-interview-prep.pdf) | ✅ Built (Batch E) |
 
