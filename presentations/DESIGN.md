@@ -1,6 +1,6 @@
 # Presentations — Design Spec (v1.2.0)
 
-> **Design: Claude · Build: Muse · Owner: Rizwan** · Written 2026-12-09
+> Written 2026-12-09
 > Scope: a slide-deck series that teaches the repo's content, led by the **SIEM Platforms** section (`guides/siem-platforms/`).
 > Build target: python-pptx, 16:9, speaker notes on every slide, PDF export per deck, shipped in `presentations/` and as a **v1.2.0** release asset.
 >
@@ -340,7 +340,7 @@ This mirrors the guides' 15-heading template, so "slide 12 of deck 03" and "slid
 | `code-str` | `#FCA5A5` | Strings / regex | ~9.8:1 |
 | `code-com` | `#8B9BB4` | Comments | ~6.6:1 |
 
-Contrast values are hand estimates. **Muse: add a WCAG contrast assertion to the build** (relative-luminance formula; fail the build below **4.5:1** for any text/background pair actually used, including text on `surface`). Never put `muted` text on `surface-alt` below 14 pt.
+Contrast values are hand estimates. **Add a WCAG contrast assertion to the build** (relative-luminance formula; fail the build below **4.5:1** for any text/background pair actually used, including text on `surface`). Never put `muted` text on `surface-alt` below 14 pt.
 
 ### 3.3 Typography
 
@@ -415,7 +415,7 @@ Contrast values are hand estimates. **Muse: add a WCAG contrast assertion to the
 | D | **02**, **06** | Own outlines; 06 depends on all four platform decks being right. |
 | E | **07** | Pulls interview angles from all decks. |
 
-Gate between batches: Claude reviews the PDF of each deck against its guide (spot-checks every number and code block). Muse fixes, then the next batch starts.
+Gate between batches: review the PDF of each deck against its guide (spot-check every number and code block), fix issues, then the next batch starts.
 
 ### 5.2 Files
 
@@ -474,5 +474,5 @@ presentations/
 ## 7. Relay to Rizwan (3 lines)
 
 1. Design is done: 8 decks (~198 slides). An overview, one deck per platform plus SOAR, a "one rule, five dialects" detection-engineering deck, and an interview-prep deck. All dark-theme 16:9 with speaker notes and PDFs, and every number and code block pulled straight from the guides.
-2. Muse builds in batches (00 pilot → SecOps/QRadar → FortiSIEM/Wazuh → SOAR/Detection Eng → Interview), and I check each PDF against its guide before the next batch. The finished set ships in `presentations/` and as a v1.2.0 release zip once you approve the final PDFs.
+2. Build in batches (00 pilot → SecOps/QRadar → FortiSIEM/Wazuh → SOAR/Detection Eng → Interview), checking each PDF against its guide before the next batch. The finished set ships in `presentations/` and as a v1.2.0 release zip once the final PDFs are approved.
 3. Three things in the repo itself need a decision from you: the Night Shift IPs and times differ between the four guides (slides keep each guide's own values for now); the ATT&CK version pin disagrees (section README says v16/v17-era, the Sigma README says v20); and the interview-playbook README still says "107 rules" instead of 137.

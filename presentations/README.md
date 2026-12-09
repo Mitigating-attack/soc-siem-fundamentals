@@ -1,6 +1,6 @@
 # Presentations
 
-Slide decks that teach this repo's content, led by the [SIEM Platforms](../guides/siem-platforms/README.md) section. Dark-theme 16:9, speaker notes on every slide (each note ends with its guide source), PPTX + PDF per deck. Design spec: [DESIGN.md](DESIGN.md) (Claude design · Muse build).
+Slide decks that teach this repo's content, led by the [SIEM Platforms](../guides/siem-platforms/README.md) section. Dark-theme 16:9, speaker notes on every slide (each note ends with its guide source), PPTX + PDF per deck. Design spec: [DESIGN.md](DESIGN.md).
 
 **The one rule:** slides say only what the guides say. Every number, date, field name and code line comes from a file in this repo; code and tables are pulled from the guides at build time, so decks cannot drift from the text.
 
