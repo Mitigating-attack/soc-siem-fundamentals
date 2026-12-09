@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- New guide: Google SecOps Implementation — UDM and parsers, integration mechanisms (Bindplane forwarders, ingestion API, connectors), YARA-L detection, Mandiant/VirusTotal threat intelligence, UEBA entity risk, retrohunt, investigation/SOAR, dashboards, retention/tenancy, phased rollout roadmap, and legacy-SIEM migration notes.
+- New pack: Google SecOps (YARA-L) — 14 explained detections expressed as YARA-L 2.0 rules (brute-force-then-success, password spraying, impossible travel, MFA fatigue, LSASS access, shadow-copy deletion, audit log cleared, privileged-group add, DNS tunnelling, beaconing, mailbox forwarding, large outbound transfer, TI indicator match, user risk accumulation). Repository total: 137 → 151 rules across 11 packs.
 - New pack: EDR & Ransomware Early Warnings — 15 explained detections (shadow-copy deletion, mass rename/entropy encryption behaviour, backup-agent and EDR tampering, BYOVD driver loads, LSASS access, process injection, LOLBin abuse patterns, ransom notes, wallpaper/boot tampering, recovery-data deletion, pre-encryption discovery, share-encryption bursts). Repository total: 122 → 137 rules across 10 packs.
 - Sigma batch 2: Windows Rules 11–15 + Entra ID Rules 5/6/8/12/13 under `sigma/windows/` and `sigma/entra-id/` — 20 files total, `sigma check` clean (0 errors, 0 issues; ATT&CK v20 technique renumbering applied).
 - `RULES_INDEX.md`: stable citable ID for every rule (e.g. `SOC-WIN-007`) with pack and MITRE ATT&CK mapping.

@@ -1,7 +1,7 @@
 # SOC & SIEM Fundamentals
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Detection rules](https://img.shields.io/badge/detection_rules-137-blue.svg)](RULES_INDEX.md)
+[![Detection rules](https://img.shields.io/badge/detection_rules-151-blue.svg)](RULES_INDEX.md)
 [![Sigma rules](https://img.shields.io/badge/sigma_rules-20-orange.svg)](sigma/)
 [![Latest release](https://img.shields.io/github/v/release/Mitigating-attack/soc-siem-fundamentals)](https://github.com/Mitigating-attack/soc-siem-fundamentals/releases)
 [![Good first issues](https://img.shields.io/github/issues/Mitigating-attack/soc-siem-fundamentals/good%20first%20issue)](https://github.com/Mitigating-attack/soc-siem-fundamentals/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
@@ -38,8 +38,9 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 | 06 | [Syslog](guides/06-syslog.md) | Anatomy of a syslog message, transport, reliability trade-offs, pitfalls. |
 | 07 | [Detection Rules Explained](guides/07-detection-rules-explained.md) | Rule anatomy and types, the rule lifecycle, false positives and tuning. |
 | 08 | [Analytical Rules & Use Cases](guides/08-analytical-rules-and-use-cases.md) | Use cases, cross-platform rule naming, default vs custom rules, fine-tuning. |
+| 09 | [Google SecOps Implementation](guides/google-secops-implementation.md) | UDM, parsers, YARA-L, Mandiant/VirusTotal TI, UEBA, retrohunt, dashboards, phased rollout and SIEM migration. |
 
-## The rule packs — 137 explained detections
+## The rule packs — 151 explained detections
 
 | Pack | Rules | Highlights |
 |------|-------|------------|
@@ -53,6 +54,7 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 | [Web Application](rules/web-application.md) | 15 | Account takeover, session hijacking, bulk data access, payment anomalies |
 | [Email & Phishing](rules/email-phishing.md) | 15 | SPF/DKIM/DMARC, lookalike domains, BEC, credential harvesting, mailbox forwarding |
 | [EDR & Ransomware Early Warnings](rules/edr-ransomware.md) | 15 | Shadow-copy deletion, mass encryption behaviour, backup/EDR tampering, injection, ransom notes |
+| [Google SecOps (YARA-L)](rules/google-secops.md) | 14 | Brute-force correlation, impossible travel, MFA fatigue, LSASS, DNS tunnelling, TI match, risk accumulation — as YARA-L 2.0 |
 
 ## Sigma conversions
 
@@ -60,7 +62,7 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 
 ## Learning path
 
-New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): a five-phase roadmap (foundations → data plumbing → detection craft → 137 rule-pack detections → Sigma + interview practice) with a practice step after every guide and pack, a realistic weekly cadence, and readiness checks. Honest scope: it builds demonstrable skill; it does not promise anyone a job.
+New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): a five-phase roadmap (foundations → data plumbing → detection craft → 151 rule-pack detections → Sigma + interview practice) with a practice step after every guide and pack, a realistic weekly cadence, and readiness checks. Honest scope: it builds demonstrable skill; it does not promise anyone a job.
 
 ## Companion material
 
