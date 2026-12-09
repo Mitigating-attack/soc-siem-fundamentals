@@ -23,10 +23,10 @@ This guide targets **Wazuh 4.x** (the 4.14 line was the current stable series at
 
 Wazuh has four moving parts, and almost every design decision is about how many of each you run:
 
-- **Agent** — installed on Windows, Linux, macOS and other endpoints. It collects event-channel and log-file data, runs FIM (syscheck), SCA, Syscollector inventory and rootcheck, and executes active-response scripts. The agent initiates the connection to the manager, so monitored hosts need no inbound ports for Wazuh.
-- **Manager (server)** — `wazuh-remoted` receives agent traffic, `wazuh-authd` enrols agents, `wazuh-analysisd` pre-decodes, decodes and runs the ruleset, `wazuh-modulesd` runs the cloud/API wodles, and the REST API serves the dashboard and automation. Analysis happens here, in near-real time, as events arrive — Wazuh is a streaming rule engine first and a search platform second.
-- **Indexer** — a fork of OpenSearch. Filebeat ships alerts (and optionally archives) from the manager into daily `wazuh-alerts-4.x-*` indices; state data (inventory, vulnerabilities, FIM) lives in its own `wazuh-states-*` indices (verify current index naming).
-- **Dashboard** — a fork of OpenSearch Dashboards with Wazuh modules (Security events, Integrity monitoring, SCA, Vulnerabilities, MITRE ATT&CK, and others) on top of Discover-style search.
+- **Agent** — on Windows/Linux/macOS endpoints: collects event-channel and log data, runs FIM (syscheck), SCA, Syscollector inventory, rootcheck, and active-response scripts. It initiates the manager connection, so hosts need no inbound Wazuh ports.
+- **Manager** — `wazuh-remoted` receives agent traffic, `wazuh-authd` enrols agents, `wazuh-analysisd` decodes and runs the ruleset, `wazuh-modulesd` runs cloud/API wodles, REST API serves dashboard/automation. Analysis is streaming, as events arrive: a rule engine first, search platform second.
+- **Indexer** — OpenSearch fork. Filebeat ships alerts (optionally archives) into daily `wazuh-alerts-4.x-*` indices; state data lives in `wazuh-states-*` (verify current naming).
+- **Dashboard** — OpenSearch Dashboards fork with Wazuh modules (Security events, Integrity monitoring, SCA, Vulnerabilities, MITRE ATT&CK) over Discover-style search.
 
 ```mermaid
 flowchart LR
@@ -50,23 +50,17 @@ flowchart LR
     IN --> SOAR[Shuffle / TheHive]
 ```
 
-**Deployment models.** Single-node (manager + indexer + dashboard on one host, or the Docker single-node stack) is the lab and small-estate shape; it is also how you should learn the platform, because `wazuh-logtest` and the full ruleset behave identically there. Production shapes separate the indexer cluster from the manager cluster: indexer nodes shard and replicate the alert indices with ISM retention policies, while manager clustering (one master, multiple workers behind a load balancer for agent connections) scales event analysis. Agents are pointed at the load-balanced manager address; cluster state (agent keys, rules, lists) synchronises from master to workers (verify current cluster behaviour before designing around it).
-
-Two sizing drivers dominate. First, **events per second into analysisd** — every event is decoded and rule-matched on the manager, so noisy sources cost manager CPU before they cost disk. Second, **indexed volume × retention** — alerts are small, but if you enable archives (`logall_json`, §14) you index everything and the indexer becomes the bill. The vendor's quickstart sizing (verify current) is a starting point, not a capacity plan: measure your EPS and alert rate for two weeks, then size shards and retention from evidence.
+**Deployment models.** Single-node (all components on one host, or Docker) is the lab/small-estate shape — and how to learn the platform, since logtest and the ruleset behave identically there. Production separates the clusters: indexer nodes shard/replicate alert indices under ISM retention; manager clustering (master + workers behind a load balancer) scales analysis, with cluster state synchronised master→workers (verify current). Two sizing drivers dominate: **EPS into analysisd** (every event is decoded and matched on the manager) and **indexed volume × retention** (archives via `logall_json` make the indexer the bill, §14). Measure EPS and alert rate for two weeks, then size from evidence — vendor quickstart sizing (verify current) is a starting point, not a capacity plan.
 
 > **Interview angle:** "Decoder vs rule — what's the difference?" — A decoder turns a raw log line into named fields; a rule is a condition over those fields that assigns a level and decides whether an alert exists. Debugging order is always decoder first: if the field isn't extracted, no rule can see it.
 
 ## 2. Licensing & cost model
 
-The Wazuh core — agent, manager, indexer and dashboard — is free and open source under GPLv2 (the OpenSearch-derived components carry their own Apache 2.0 licensing; verify current). There is no per-agent fee, no seat cost, and no ingestion-based metering in the self-hosted platform (verify current). That single fact changes SOC behaviour: you never have to choose between collecting a log source and staying inside a licence, so the cost conversation moves to where it belongs — retention and analyst time.
+The core (agent, manager, indexer, dashboard) is free under GPLv2 (OpenSearch-derived parts carry Apache 2.0; verify current): no per-agent fee, no seat cost, no ingestion metering self-hosted (verify current). You never choose between collecting a source and staying in licence — cost moves to retention and analyst time, where it belongs.
 
-What actually costs money:
+What costs money: **infrastructure** (indexer storage/memory, manager CPU, backups — grows with retention, not licence tiers); **people** (upgrades, cluster health, decoder/rule maintenance — the dominant cost on small teams, and under-budgeting it is how deployments decay); **optional vendor spend** — Wazuh Cloud (SaaS sized by agents/retention, verify current) buys back operations, paid support tiers (verify current) buy an SLA. Confirm current plan structure before budgeting.
 
-- **Infrastructure.** Indexer storage and memory, manager CPU for analysis, backups, and the network to move logs. This is the self-hosted bill, and it grows with retention, not with licence tiers.
-- **People.** Someone owns upgrades, cluster health, decoder/rule maintenance and tuning. On a small team this is the dominant cost, and under-budgeting it is the most common way Wazuh deployments decay.
-- **Optional vendor spend.** Wazuh Cloud (managed SaaS, plans sized by active agents and retention, verify current) buys back the operations; paid professional support plans for self-hosters (business-hours and 24/7 tiers, verify current) buy an SLA. Consulting and training are separate again. Confirm current plan structure on the vendor's cloud/support pages before budgeting — plan names and limits change.
-
-Cost traps to name in a design review: enabling `logall_json` archives "just in case" and discovering the indexer bill a quarter later; keeping hot retention far beyond your investigation window because nobody set an ISM policy; and assuming "free" means "no owner" — an unpatched, untuned Wazuh is not free, it is deferred cost with interest.
+Traps: `logall_json` "just in case" with no ISM policy; hot retention far beyond the investigation window; and "free means no owner" — an unpatched, untuned Wazuh is deferred cost with interest.
 
 ## 3. Integration mechanisms
 
@@ -74,28 +68,28 @@ Wazuh collects four ways: the **agent** (log files, Windows event channels, FIM/
 
 | Source category | Mechanism | Protocol / notes | Gotchas |
 |---|---|---|---|
-| Windows endpoints/servers | Agent, `eventchannel` localfile blocks | Security/System/Application by default; add Sysmon (`Microsoft-Windows-Sysmon/Operational`), PowerShell, and other channels explicitly | EventChannel JSON decodes to `win.system.*` / `win.eventdata.*` dynamic fields — correlation needs `same_field`, not `same_srcip` (§5). Channel volume (especially Sysmon) must be filtered in the Sysmon config, not after collection |
-| Linux endpoints/servers | Agent, log files + auditd | `auth.log`/`secure`, journald, application logs; auditd feeds FIM who-data and audit rules | The sshd decoder populates static `srcip`/`user`, so `same_srcip`/`same_user` work here. Audit rules are yours to write; Wazuh ships audit decoders/rules but not your audit policy |
-| Network / firewall | Syslog to manager (514 UDP/TCP), or agent on a collector host | One decoder per vendor/format; see the U3 worked example | UDP syslog loss is silent. Prefer TCP, monitor "source stopped sending" (§14), and decode `srcip`/`dstip` into the static fields so CDB lookups and correlation work |
-| Cloud IaaS | API wodles: AWS (CloudTrail, VPC Flow, GuardDuty…), Azure, GCP | Manager pulls on a schedule with cloud credentials | Pull intervals mean minutes of latency, not streaming. Credential scoping per account/subscription is a project of its own (verify current module coverage) |
-| SaaS / IdP | Office 365 / Microsoft Graph, GitHub and similar wodles (verify current) | API pull | MFA-fatigue and IdP-risk detections depend on what the API exposes; this is why the Wazuh pack swaps MFA fatigue for an FIM showcase |
-| EDR / other agents | Usually coexist: collect the EDR's logs/syslog, or run Wazuh for FIM/SCA beside it | Syslog/JSON/file | Two agents means two updaters and two chances to double-collect the same Windows channel. Decide which tool owns which telemetry |
-| Email | Indirect: mail gateway syslog, or Microsoft 365 audit via wodle | — | Wazuh is not an email-security platform; phishing detections live in the gateway/IdP data you feed it |
-| Outbound integrations | `integratord`: VirusTotal, Slack, PagerDuty, custom webhook scripts; Shuffle/TheHive for SOAR/cases | Alert JSON out | VirusTotal's free API quota is small (verify current limits) — hash lookups must be selective (FIM-new-file hashes), never per-alert |
+| Windows | Agent, `eventchannel` blocks | Security/System/Application default; add Sysmon, PowerShell channels explicitly | Decodes to dynamic `win.*` fields — correlation needs `same_field` (§5). Filter Sysmon volume in the Sysmon config, not after collection |
+| Linux | Agent, log files + auditd | `auth.log`/`secure`, journald, app logs; auditd feeds FIM who-data | sshd populates static `srcip`/`user`, so `same_srcip` works. Audit policy is yours to write |
+| Network / firewall | Syslog to manager (514), or agent on a collector | One decoder per format (U3) | UDP loss is silent: prefer TCP, monitor source silence (§14), decode into static `srcip`/`dstip` |
+| Cloud IaaS | API wodles: AWS, Azure, GCP | Scheduled pulls with cloud credentials | Minutes of latency, not streaming; per-account credential scoping is its own project (verify current coverage) |
+| SaaS / IdP | Office 365/Graph, GitHub wodles (verify current) | API pull | IdP detections depend on API exposure — hence the pack swaps MFA fatigue for an FIM showcase |
+| EDR | Coexist: collect its logs, or run Wazuh for FIM/SCA beside it | Syslog/JSON/file | Decide which tool owns which telemetry; avoid double-collecting channels |
+| Email | Indirect: gateway syslog / M365 audit | — | Not an email-security platform; phishing detection lives in data you feed it |
+| Outbound | `integratord`: VirusTotal, Slack, PagerDuty, webhooks; Shuffle/TheHive | Alert JSON out | VirusTotal free quota is small (verify current) — lookups selective (new-file hashes), never per-alert |
 
-Agent enrolment deserves one sentence because it gates everything: agents authenticate to `wazuh-authd` (1515) and then talk to `wazuh-remoted` (1514); centralised configuration (`agent.conf` by agent group) is how you push FIM directories, SCA policies and log sources at fleet scale instead of editing endpoints one by one. Agent groups are also your blast-radius control — pilot every config and ruleset change on a canary group first.
+Enrolment gates everything: agents authenticate to `wazuh-authd` (1515), then talk to `wazuh-remoted` (1514). Centralised `agent.conf` by agent group pushes FIM/SCA/log config at fleet scale — and groups are your blast-radius control: pilot every change on a canary group.
 
 ## 4. Parsing & normalization
 
 Wazuh analysis runs in three phases. **Pre-decoding** extracts the syslog header (timestamp, hostname, program name) with no configuration. **Decoding** runs the matching decoder to extract fields. **Rule matching** evaluates the ruleset against the decoded event. When an alert is missing, walk the phases in order — `wazuh-logtest` prints all three, which is why it is the centre of the testing loop below.
 
-**The data model, honestly.** Wazuh does not enforce one schema. Syslog-style decoders populate a small set of *static* fields — `srcip`, `dstip`, `srcport`, `dstport`, `user`, `srcuser`, `dstuser`, `id`, `url`, `action`, `status`, `extra_data`, and a few more — plus any *dynamic* fields a decoder names in its `<order>`. Windows EventChannel events arrive as JSON and decode into dynamic fields under `win.system.*` (event ID, channel, provider) and `win.eventdata.*` (the event's payload: `targetUserName`, `ipAddress`, `logonType`, `commandLine`, …). JSON logs generally go through the stock `json` decoder (`<plugin_decoder>JSON_Decoder</plugin_decoder>`) and flatten into dotted dynamic fields. In the indexer, alert fields appear under `data.*` (for example `data.win.eventdata.ipAddress`), alongside `agent.name`, `rule.id`, `rule.level` and `rule.groups`.
+**The data model, honestly.** Wazuh enforces no single schema. Syslog-style decoders populate *static* fields (`srcip`, `dstip`, `srcport`, `dstport`, `user`, `srcuser`, `dstuser`, `id`, `url`, `action`, `status`, `extra_data`, …) plus any *dynamic* fields a decoder names in `<order>`. Windows EventChannel events decode into dynamic `win.system.*` / `win.eventdata.*` fields (`targetUserName`, `ipAddress`, `logonType`, `commandLine`, …); JSON logs go through the stock `json` decoder (`<plugin_decoder>JSON_Decoder</plugin_decoder>`) and flatten into dotted fields. In the indexer, alert fields sit under `data.*` beside `agent.name`, `rule.id`, `rule.level`, `rule.groups`.
 
-The practical consequence: **normalization is a convention you maintain**, not a contract the platform enforces. Two sources can call the same concept `srcip` and `win.eventdata.ipAddress`, and correlation tags care deeply about the difference (§5). The shared sub-guide (00-common-concepts, parsing section) shows one Windows 4625 event normalised four ways across platforms; in Wazuh that event is a `win.*` document whose failure is rule 60122 and whose success sibling is rule 60106.
+So **normalization is a convention you maintain**: two sources can call one concept `srcip` and `win.eventdata.ipAddress`, and correlation tags care deeply about the difference (§5). The shared sub-guide (00-common-concepts) shows one 4625 normalised four ways; in Wazuh it is a `win.*` document whose failure is rule 60122 and success sibling is 60106.
 
-**Decoders.** A decoder is an XML block with a `name`. A *parent* decoder claims a family of lines cheaply, usually with `<program_name>` or a `<prematch>`; *child* decoders (`<parent>` set) run only if the parent matched, and extract fields with `<regex>` (capture groups) plus `<order>` (the field name for each group, in order). A child cannot itself be a parent — the hierarchy is exactly two levels deep. `<plugin_decoder>JSON_Decoder</plugin_decoder>` handles JSON without regex. Custom decoders live in `/var/ossec/etc/decoders/local_decoder.xml`; never edit the stock decoder files, because upgrades overwrite them.
+**Decoders.** An XML block with a `name`. A *parent* claims a family of lines cheaply (`<program_name>`/`<prematch>`); *children* (`<parent>` set) run only after the parent matches, extracting fields via `<regex>` captures + `<order>` names. Exactly two levels deep — a child cannot be a parent. Custom decoders live in `/var/ossec/etc/decoders/local_decoder.xml`; never edit stock files (upgrades overwrite them).
 
-Worked example — a custom application log. Our billing API writes plain-text lines like:
+Worked example — our billing API writes:
 
 ```text
 2026-12-09T02:10:11Z WARN billing-api: auth_failed user=svc-backup src=203.0.113.9 reason=bad_password
@@ -117,31 +111,31 @@ The parent claims anything from `billing-api`; the child extracts the fields. No
 </decoder>
 ```
 
-Line by line: the parent's `<prematch>` is a cheap gate — one regex, no captures, evaluated against every line the other top-level decoders didn't claim. The child's `<prematch offset="after_parent">` only searches the text after the parent match, and its `<regex offset="after_prematch">` starts after that, which keeps both expressions short and fast. `<order>` maps capture group 1 → `user`, 2 → `srcip`, 3 → `extra_data`. Decoder regexes default to Wazuh's OSRegex dialect (`\d`, `\w`, `\S`, `\.`); add `type="pcre2"` when you need PCRE2 features. A `<regex>` requires a `<prematch>` or `<program_name>` on the same decoder or its parent.
+The parent's `<prematch>` is a cheap gate (one regex, no captures). The child's `offset="after_parent"` / `offset="after_prematch"` keep its expressions short; `<order>` maps captures to `user`, `srcip`, `extra_data`. Decoder regexes default to OSRegex (`\d`, `\w`, `\S`); add `type="pcre2"` for PCRE2. A `<regex>` requires a `<prematch>` or `<program_name>` on the decoder or its parent.
 
-If the application can emit JSON, skip all of this: ship it with `<log_format>json</log_format>`, let `JSON_Decoder` flatten the keys, and match fields directly in rules. A decoder is a regex you maintain forever; structured logging deletes that maintenance. Choose JSON keys that do not collide with stock decoder/rule assumptions, and confirm in logtest that *your* rule is the one that fires.
+If the app can emit JSON, skip this: ship `<log_format>json</log_format>`, let `JSON_Decoder` flatten keys, match fields in rules. A decoder is a regex you maintain forever; structured logging deletes that maintenance.
 
-**The logtest loop.** `wazuh-logtest` (manager CLI, the dashboard's Ruleset Test, or the API) runs one log line through pre-decoding, decoding and rule matching and prints each phase. The loop is: paste a real sample line → check the decoder name and extracted fields → check the rule ID and level → adjust → repeat. Keep sample lines in version control (this repo's `tests/wazuh/` is the pattern) and re-run them after every ruleset or version change. Two logtest facts matter for §5: correlation state persists *within a session*, so multi-event examples must be fed line-by-line in one session; and a level-0 rule is discarded immediately and cannot feed `if_matched_sid` correlations (use level ≥ 1, with `<options>no_log</options>` if you want it silent).
+**The logtest loop.** `wazuh-logtest` (CLI, dashboard Ruleset Test, or API) prints all three phases for one line: paste a real sample → check decoder and fields → check rule ID/level → adjust. Keep samples in version control (`tests/wazuh/` is the pattern) and re-run after every ruleset/version change. Two facts matter for §5: correlation state persists *within a session*, so multi-event examples are fed line-by-line in one session; and level-0 matches are discarded immediately and cannot feed `if_matched_sid` (use level ≥ 1, plus `<options>no_log</options>` if it must stay silent).
 
 > **Interview angle:** "How do you onboard a custom application log?" — Prefer JSON from the app (zero decoder work). Otherwise: parent decoder to claim the lines, child decoders to extract fields into static names where possible, a level-0 grouping rule with child rules per event type, and every sample line committed as a logtest fixture before alerting is enabled.
 
 ## 5. Detection language
 
-A Wazuh rule is an XML block: an `id`, a `level` (0–16), conditions, a `<description>`, and usually `<group>` and `<mitre>` tags. Custom rules live in `/var/ossec/etc/rules/local_rules.xml` (or your own file in `etc/rules/`), inside a `<group name="local,...">` wrapper, with IDs in the reserved custom range **100000–120000**. To change a stock rule without forking it, copy it locally with `overwrite="yes"` — knowing that `if_sid`/`if_group`-family conditions are not overwritten, so structural changes need a child rule instead (§14).
+A rule is an XML block: `id`, `level` (0–16), conditions, `<description>`, usually `<group>` and `<mitre>` tags. Custom rules live in `/var/ossec/etc/rules/local_rules.xml` inside a `<group name="local,...">` wrapper, IDs **100000–120000**. To change a stock rule, copy it locally with `overwrite="yes"` — but chaining conditions (`if_sid` family) are not overwritten, so structural changes need child rules (§14).
 
-**Levels in practice.** 0 = ignored (suppression and grouping; scanned first, never alerts). 3 = successful/authorised events (the default `log_alert_level` is 3, so level 3+ becomes alerts). 5 = user-generated errors such as a missed password. 7–9 = bad-word / first-seen / invalid-source events worth context. 10 = multiple user errors — the classic brute-force pattern level. 12 = high-importance event. 14 = high-importance security event, usually correlated. 15 = severe attack, no false positives expected. 16 exists but no stock rule uses it. Treat levels as routing, not truth: email and active response key off levels, so a level is a promise about analyst attention.
+**Levels in practice.** 0 = ignored (suppression/grouping, never alerts). 3 = successful/authorised (default `log_alert_level` is 3, so 3+ alerts). 5 = user error (missed password). 7–9 = bad-word/first-seen/invalid-source context. 10 = multiple user errors (brute-force pattern). 12 = high importance. 14 = high-importance security event, usually correlated. 15 = severe attack. Treat levels as routing: email and active response key off them.
 
-**Chaining.** `<if_sid>` makes a rule a child of another rule (it only evaluates events the parent matched); `<if_group>` does the same by group. `<field name="..." type="pcre2">` compares a decoded field against a regex (default dialect is OSRegex; `type="pcre2"` opts into PCRE2, `negate="yes"` inverts). `<match>`/`<regex>` test the raw log text. `<decoded_as>` anchors a rule tree to a decoder. `<mitre><id>T1110.001</id></mitre>` tags the technique for the MITRE dashboard module — a tag is a claim, not coverage; coverage is data + rule + test.
+**Chaining.** `<if_sid>`/`<if_group>` make a rule evaluate only events a parent rule/group matched. `<field name="..." type="pcre2">` tests a decoded field (default OSRegex; `negate="yes"` inverts). `<match>`/`<regex>` test raw text; `<decoded_as>` anchors a tree to a decoder. `<mitre><id>T1110.001</id></mitre>` tags technique — a claim, not coverage; coverage is data + rule + test.
 
-**Correlation.** Composite rules add `frequency` and `timeframe` (seconds) to the `<rule>` element and use `<if_matched_sid>` / `<if_matched_group>` to count *earlier* matches. The `same_*` family constrains those earlier matches: `same_srcip`, `same_user`, `same_dstip`, and — for dynamic fields — `<same_field>win.eventdata.ipAddress</same_field>` (plus `different_field` for "must differ"). Tag-name caution: current 4.x documentation lists `same_srcip`; some stock rules and older docs use `same_source_ip` for the same static `srcip` field. Both spellings appear in the wild — confirm against your installed ruleset with logtest (verify current). A rule with `timeframe` but no `frequency` is a lookback: "fire on this event if the referenced rule/group matched within the last N seconds" — exactly the shape of stock rule 40112, "Multiple authentication failures followed by a success" (`if_group authentication_success` + `if_matched_group authentication_failures` + same source IP, timeframe 240s, level 12).
+**Correlation.** Composites add `frequency` + `timeframe` (seconds) and count earlier matches via `<if_matched_sid>`/`<if_matched_group>`, constrained by `same_srcip`, `same_user`, `same_dstip`, or `<same_field>win.eventdata.ipAddress</same_field>` for dynamic fields (`different_field` = must differ). Tag caution: current 4.x docs list `same_srcip`; some stock rules/older docs use `same_source_ip` for the same static field — confirm in your ruleset (verify current). `timeframe` without `frequency` is a lookback ("fire if the referenced rule matched in the last N seconds") — the shape of stock 40112, "Multiple authentication failures followed by a success" (success group + `if_matched_group authentication_failures` + same source IP, 240s, level 12).
 
-**CDB lists.** A CDB list is a compiled key:value text file (`key:` or `key:value`, one per line) stored under `/var/ossec/etc/lists/`, registered in the `<ruleset>` block of `ossec.conf`, and consulted from a rule with `<list field="dstip" lookup="address_match_key">etc/lists/ti-bad-ips</list>`. Lookups: `match_key` (exact), `not_match_key` (allowlist inversion), `match_key_value` (key + value regex via `check_value`), `address_match_key` (IP-aware, with prefix keys like `198.51.100.:` covering a /24), and their negations. Lists load when analysisd starts, so a changed list needs a manager restart (verify current) — automate the restart or your "updated" feed is fiction.
+**CDB lists.** Compiled key:value files under `/var/ossec/etc/lists/`, registered in `<ruleset>` in `ossec.conf`, consulted via `<list field="dstip" lookup="address_match_key">etc/lists/ti-bad-ips</list>`. Lookups: `match_key`, `not_match_key`, `match_key_value` (value regex via `check_value`), `address_match_key` (IP-aware; prefix keys like `198.51.100.:` cover a /24), plus negations. Lists load at analysisd start — a changed list needs a manager restart (verify current).
 
-The three worked examples below are the section's shared use cases (U1–U3), written in Wazuh's dialect. Base rule IDs were checked against the 4.x ruleset documentation and current 4.14-era sources; SIDs drift between releases, so re-confirm each parent in your installed ruleset (`grep` the ID in `/var/ossec/ruleset/rules/`) before relying on it.
+Base SIDs below were checked against 4.x documentation and 4.14-era sources; SIDs drift, so re-confirm each parent in `/var/ossec/ruleset/rules/` before relying on it.
 
 ### U1 — Brute force followed by a successful logon (Windows 4625 → 4624)
 
-Stock anchors: rule **60122** is the Windows logon-failure rule (Event ID 4625) and rule **60106** is the Windows logon-success rule (4624); stock rule **60204** already correlates repeated 60122 failures into a level-10 "multiple logon failures" alert. Our custom chain adds what stock 40112 cannot reliably do for Windows: 40112 correlates on the static `srcip`, but EventChannel events carry the address in the dynamic field `win.eventdata.ipAddress`, so the Windows chain must correlate with `same_field`.
+Stock anchors: **60122** = logon failure (4625), **60106** = logon success (4624), **60204** already correlates repeated failures at level 10. Our chain adds what stock 40112 cannot reliably do on Windows: it correlates on static `srcip`, but EventChannel carries the address in `win.eventdata.ipAddress` — so Windows needs `same_field`.
 
 ```xml
 <group name="local,authentication,">
@@ -178,9 +172,9 @@ Stock anchors: rule **60122** is the Windows logon-failure rule (Event ID 4625) 
 
 Line by line:
 
-- **100101** narrows stock 60122 to logon types 3 (network) and 10 (RemoteInteractive/RDP), the remote-attack surface. It stays at level 5 and — critically — at level ≥ 1, because level-0 matches are discarded and cannot feed `if_matched_sid`. The `$(field)` syntax interpolates decoded values into the description.
-- **100102** is the counting rule: `frequency="10" timeframe="300"` with `if_matched_sid 100101` fires on the tenth matching failure inside five minutes, and the two `same_field` constraints pin the count to one source address *and* one account. (Frequency semantics have historically had off-by-N quirks between versions — calibrate the exact count in logtest on your version.)
-- **100103** fires on the success event itself: `if_sid 60106` selects 4624 successes, `if_matched_sid 100102` with `timeframe="600"` looks back ten minutes for the brute-force pattern, and the `same_field` pair requires the success to share the pattern's source and account. Level 14 because a guessed password that worked is an incident, not a statistic.
+- **100101** narrows 60122 to logon types 3 (network) and 10 (RDP). Level 5, and ≥ 1 by necessity: level-0 matches cannot feed `if_matched_sid`. `$(field)` interpolates decoded values into the description.
+- **100102** counts: tenth 100101 match in 300s, pinned by two `same_field` constraints to one source *and* one account. (Frequency has had off-by-N quirks across versions — calibrate in logtest.)
+- **100103** fires on the success: `if_sid 60106` selects 4624s, `if_matched_sid 100102` + `timeframe="600"` looks back ten minutes, `same_field` requires shared source/account. Level 14: a guessed password that worked is an incident.
 
 **Sample input** (one failure line; the fixture repeats it ten times, then a success — full lines in `tests/wazuh/u1-windows-brute-force.log`):
 
@@ -190,11 +184,11 @@ Line by line:
 
 **Expected alert:** failures 1–9 → rule 100101 (level 5); 10th failure → rule 100102 (level 10); the 4624 success → rule 100103 (level 14, "Brute-force logon succeeded: svc-backup from 203.0.113.9").
 
-**False positives:** a user mistyping then remembering; a helpdesk password-reset test; a service with a stale credential that an admin then fixes. Triage checks whether the success source is the account's usual device/network before escalating.
+**False positives:** user mistyping then remembering; helpdesk reset tests; stale service credentials later fixed. Check whether the success source is the account's usual device/network.
 
-**Tuning:** raise `frequency` for noisy estates, add a level-0 child of 100101 for known scanner sources (by `ipAddress` field, §14), and consider a second, lower-threshold variant for privileged accounts (`targetUserName` in an admin list) — careful attackers stay under ten.
+**Tuning:** raise `frequency` for noisy estates; level-0 child of 100101 for known scanners (§14); add a lower-threshold variant for privileged accounts — careful attackers stay under ten.
 
-**SSH variant.** The sshd decoder populates static `srcip`/`user`, so the same idea uses `same_srcip`/`same_user`. Stock anchors: 5760 (authentication failed, existing user), 5710 (invalid user), 5715 (authentication success), 5763 (8× 5760 in 120s brute force), and stock 40112 already covers "5763 then success" — the custom value is counting invalid-user failures too:
+**SSH variant.** sshd populates static `srcip`/`user`, so `same_srcip`/`same_user` apply. Stock anchors: 5760 (failed, existing user), 5710 (invalid user), 5715 (success), 5763 (8× 5760 in 120s); stock 40112 covers "5763 then success" — the custom value is counting invalid-user failures too:
 
 ```xml
 <rule id="100111" level="10" frequency="10" timeframe="300">
@@ -214,11 +208,11 @@ Line by line:
 </rule>
 ```
 
-> **Validation status:** Syntax-reviewed; validate with wazuh-logtest on your version (parent will test).
+> **Validation status:** Syntax-reviewed; XML well-formedness validated in-repo; run wazuh-logtest on your version before production.
 
 ### U2 — Shadow-copy deletion (ransomware precursor, Sysmon EID 1)
 
-Stock anchors: rule **61600** classifies informational Sysmon events, and its children **61603–61617** select Sysmon Event IDs 1–15 in order — so **61603** is Sysmon EID 1 (ProcessCreate) and **61612** is EID 10 (ProcessAccess, used by the LSASS rule in the pack). No decoder is needed: EventChannel JSON already exposes `win.eventdata.commandLine`.
+Stock anchors: **61600** classifies informational Sysmon events; children **61603–61617** select EIDs 1–15 in order — **61603** = EID 1 (ProcessCreate), **61612** = EID 10 (ProcessAccess; the pack's LSASS rule). No decoder needed: `win.eventdata.commandLine` is already decoded.
 
 ```xml
 <group name="local,ransomware,">
@@ -232,7 +226,7 @@ Stock anchors: rule **61600** classifies informational Sysmon events, and its ch
 </group>
 ```
 
-Line by line: `if_sid 61603` restricts evaluation to Sysmon process-creation events (cheap, and immune to Sysmon group-name spelling differences between versions). The single PCRE2 `field` test covers the four common spellings of the technique — `vssadmin delete shadows`, `wmic shadowcopy delete`, WMI `Win32_ShadowCopy` deletion via PowerShell, and the `Delete-ShadowCopy` cmdlet pattern. Level 14: outside a backup-maintenance window this command has essentially one author. The description echoes the full command line so the alert is triageable without opening the raw event.
+`if_sid 61603` restricts evaluation to Sysmon process creations (immune to Sysmon group-name spelling differences). The PCRE2 `field` covers the common spellings: `vssadmin delete shadows`, `wmic shadowcopy delete`, `Win32_ShadowCopy` deletion, `Delete-ShadowCopy`. Level 14: outside a backup window this command has essentially one author. The description echoes the command line for instant triage.
 
 **Sample input** (`tests/wazuh/u2-shadow-copy-deletion.log`):
 
@@ -242,15 +236,15 @@ Line by line: `if_sid 61603` restricts evaluation to Sysmon process-creation eve
 
 **Expected alert:** rule 100201, level 14, "Shadow-copy deletion attempt: vssadmin.exe Delete Shadows /all /quiet", MITRE T1490.
 
-**False positives:** backup software pruning snapshots, and admins reclaiming disk space. Both are schedulable and attributable: allowlist by parent image + account + maintenance window with a level-0 child, never by deleting the rule. Note the honest limit: this catches the *named* tools. Ransomware that deletes shadows through direct WMI/COM calls with obfuscated command lines needs the companion signals (Sysmon EID 10 LSASS access, mass FIM changes, `bcdedit /set recoveryenabled no`) — the pack carries those neighbours.
+**False positives:** backup software pruning snapshots; admins reclaiming disk. Allowlist by parent image + account + window via level-0 child. Honest limit: this catches *named* tools; obfuscated WMI/COM deletion needs companions (LSASS EID 10, mass FIM changes, `bcdedit` recovery tampering) — the pack carries those neighbours.
 
-**Tuning:** add a sibling rule for `bcdedit` recovery tampering and one for `wbadmin delete catalog`; keep them separate rules so each alert names one behaviour.
+**Tuning:** sibling rules for `bcdedit /set recoveryenabled no` and `wbadmin delete catalog`, kept separate so each alert names one behaviour.
 
-> **Validation status:** Syntax-reviewed; validate with wazuh-logtest on your version (parent will test).
+> **Validation status:** Syntax-reviewed; XML well-formedness validated in-repo; run wazuh-logtest on your version before production.
 
 ### U3 — Outbound connection to a known-bad IP (CDB list match)
 
-This example needs all three artefacts: a decoder (firewall syslog → static `srcip`/`dstip`), a CDB list (the TI feed), and the rule. Sample firewall line:
+All three artefacts: decoder, CDB list, rule. Sample line:
 
 ```text
 Dec  9 02:14:03 fw01 firewall: ALLOW src=10.0.5.23 dst=203.0.113.66 dport=4444 proto=tcp bytes=184320
@@ -267,7 +261,7 @@ Decoder (`local_decoder.xml`) — captures land in the static fields so the CDB 
 </decoder>
 ```
 
-CDB list (`/var/ossec/etc/lists/ti-bad-ips`, registered as `<list>etc/lists/ti-bad-ips</list>` inside `<ruleset>` in `ossec.conf`). Keys are unique; the value carries provenance so `match_key_value` variants can filter by feed or confidence later. A trailing-dot key covers a subnet:
+CDB list (`/var/ossec/etc/lists/ti-bad-ips`; register `<list>etc/lists/ti-bad-ips</list>` in `<ruleset>`). Values carry provenance for `match_key_value` filtering; trailing-dot keys cover subnets:
 
 ```text
 203.0.113.66:c2-feed-2026-12
@@ -296,57 +290,47 @@ Rules:
 </group>
 ```
 
-Line by line: 100301 is the grouping rule for allowed flows (level 3 — visible, not paging). 100302 only evaluates allowed flows, then performs the CDB lookup: `field="dstip"` takes the decoded destination, `lookup="address_match_key"` does IP-aware matching including the subnet-prefix keys, and the element text is the list path (which must also be registered in `ossec.conf`). Level 12 because a TI match on an *allowed outbound* flow means something inside already talked to a known-bad address.
+100301 groups allowed flows (level 3). 100302 evaluates only those, then looks up `dstip` with IP-aware `address_match_key` (subnet-prefix keys included); the element text is the list path, which must also be registered in `ossec.conf`. Level 12: an *allowed outbound* flow to a known-bad address means something inside already talked to it.
 
-**Expected alert** for the sample line: rule 100302, level 12, "Outbound connection to threat-intel listed IP 203.0.113.66 from 10.0.5.23". A flow to an unlisted address stops at 100301.
+**Expected alert:** rule 100302, level 12, "Outbound connection to threat-intel listed IP 203.0.113.66 from 10.0.5.23". Unlisted destinations stop at 100301.
 
-**False positives:** stale TI (the address was reassigned), shared hosting/CDN addresses on over-broad feeds, and your own red-team infrastructure. The controls are feed hygiene (§7): expiry, provenance values, and a `not_match_key` allowlist rule for known-good destinations that must never alert.
+**False positives:** stale TI (reassigned addresses), CDN/shared-hosting entries on over-broad feeds, your own red-team infrastructure. Controls: feed hygiene (§7) and a `not_match_key` allowlist for destinations that must never alert.
 
-**Tuning:** split severity by list value with `match_key_value` + `check_value` (for example, C2 feed → level 12, scanner feed → level 7), and remember the operational step everyone forgets: **restart the manager (or reload per your version's documented procedure, verify current) after updating the list**, then prove the new list is live with a logtest line before trusting it.
+**Tuning:** split severity by list value (`match_key_value` + `check_value`: C2 → 12, scanners → 7). After updating the list, restart/reload the manager (verify current) and prove it live with a logtest line.
 
-> **Validation status:** Syntax-reviewed; validate with wazuh-logtest on your version (parent will test).
+> **Validation status:** Syntax-reviewed; XML well-formedness validated in-repo; run wazuh-logtest on your version before production.
 
 > **Interview angle:** "How do you write a correlation in Wazuh?" — Count first, then sequence: a `frequency`/`timeframe` rule over `if_matched_sid` builds the pattern (ten failures, same user and source), and a second rule on the success event uses `if_matched_sid` with a lookback `timeframe` to require the pattern. On Windows, correlate with `same_field` on `win.eventdata.*`; `same_srcip` only works where the decoder populated the static field.
 
 ## 6. Correlation & alert management
 
-Wazuh correlation is the counting engine you met in §5: composite rules over matched rule IDs/groups within a timeframe, constrained by `same_*`/`different_*` field equality. That covers thresholds, bursts, and simple sequences (pattern-then-event). It does not cover distinct-value counting (password spraying is approximated with `different_field`, see the pack), absence ("expected event stopped"), or multi-hop joins (user → host → process → IP). Those live one layer up, in indexer aggregations, saved hunts (§9), or the SOAR/case tool — design for that split instead of fighting the rule engine.
+Correlation is §5's counting engine: thresholds, bursts, simple sequences. It does not do distinct-value counting (spraying is approximated with `different_field`), absence detection, or multi-hop joins — those live in indexer aggregations, saved hunts (§9), or the case tool. Design for that split.
 
-**Alert lifecycle, honestly.** An alert is an indexer document with `rule.level`, `rule.groups`, `agent.name`, MITRE tags and the decoded fields. There is no native case, offense or incident object: no assignment, no status workflow, no closure reason inside Wazuh itself. Grouping is therefore a *view* (dashboard filters by `agent.name`, `rule.groups`, time window) plus an external system of record. The standard pattern is: Wazuh detects → integratord/webhook pushes level-12+ alerts to Shuffle or directly to TheHive → TheHive owns the case (observables, tasks, closure) → closure reasons feed the tuning queue. Teams that skip the case layer end up triaging in dashboard tabs, and the first multi-host incident exposes why that fails.
+**Alert lifecycle, honestly.** An alert is an indexer document (`rule.level`, `rule.groups`, `agent.name`, MITRE tags, decoded fields). There is no native case/offense/incident object — no assignment, status, or closure reason. Grouping is a *view* plus an external system of record: Wazuh detects → webhook pushes level-12+ to Shuffle/TheHive → TheHive owns the case → closure reasons feed tuning. Skip the case layer and the first multi-host incident exposes why that fails.
 
-Scoring is the rule level, full stop. There is no magnitude-style composite (relevance × severity × credibility) and no entity risk score accumulating across alerts. If you want risk accumulation, build it in the case tool (alert count per agent/user over a window) or accept level-based routing: levels 12+ page, 10–11 queue for same-day review, 7–9 enrich context, ≤5 are telemetry. Deduplication is `ignore` on composite rules (suppress re-firing for N seconds after a match) plus flood controls on email alerts; both are per-rule knobs you set deliberately, not defaults you inherit.
+Scoring is the rule level, full stop — no magnitude composite, no accumulating entity risk. Build risk views in the case tool, or route by level: 12+ pages, 10–11 same-day review, 7–9 context, ≤5 telemetry. Deduplication is `ignore` on composites plus email flood controls, set deliberately per rule.
 
-Two more native capabilities belong in this section because analysts ask about them as "correlation": **FIM** (syscheck) and **SCA** are agent-side state machines whose results arrive as events and then flow through the same rules. FIM baselines files/registry keys (hashes, permissions, owner, timestamps) and reports added/modified/deleted via the syscheck rule family (group `syscheck`; stock IDs in the 550s — verify current in your ruleset). Three watch modes: scheduled scans (default 12h), `realtime="yes"` (inotify/ReadDirectoryChangesW, seconds), and `whodata="yes"` — realtime plus *who* changed it, from auditd on Linux and SACL auditing on Windows. Who-data is the difference between "authorized_keys changed" and "authorized_keys changed by user X running process Y"; the pack's SSH persistence rule depends on it. Control noise with `ignore`/`nodiff` for volatile paths, `report_changes` diffs only where they earn their storage, and mass-change correlation (many FIM events, one agent, short window) for ransomware behaviour. **SCA** runs CIS-benchmark-derived checks from YAML policies on the agent and reports pass/fail per check with a score; custom policies let you encode your own baseline. Treat SCA as configuration-drift telemetry that feeds compliance reporting (§10), not as an alerting firehose: alert on score drops and on specific high-value checks flipping to fail.
+**FIM and SCA** are agent-side state machines whose results flow through the same rules. FIM (syscheck) baselines files/registry keys and reports added/modified/deleted (group `syscheck`; stock IDs in the 550s, verify current). Modes: scheduled scans (default 12h), `realtime="yes"` (inotify/ReadDirectoryChangesW), and `whodata="yes"` — realtime plus *who* changed it (auditd on Linux, SACL on Windows). Who-data turns "authorized_keys changed" into "changed by user X running process Y"; the pack's SSH rule depends on it. Control noise with `ignore`/`nodiff`, `report_changes` diffs only where they earn storage, and mass-change correlation for ransomware behaviour. **SCA** runs CIS-derived YAML checks on the agent, reporting pass/fail and a score (custom policies supported): treat it as drift telemetry for compliance (§10), alerting on score drops and high-value checks flipping to fail — not as a firehose.
 
-**Vulnerability detection** (reworked in 4.8) completes the picture: Syscollector inventory from agents is matched on the manager/indexer side against CVE data aggregated into the Wazuh CTI feed (vendor and NVD sources), and results are indexed for global querying across endpoints. It is package-inventory matching, not a network scanner — it finds known-vulnerable installed software, not exposed services — and its value rises or falls with inventory freshness.
+**Vulnerability detection** (reworked in 4.8): Syscollector inventory is matched against CVE data aggregated in the Wazuh CTI feed (vendor + NVD sources), indexed for global querying. Package-inventory matching, not a network scanner; its value tracks inventory freshness.
 
 ## 7. Threat intelligence
 
-Wazuh's TI story is deliberately thin at the centre and strong at the edges. The centre is the **CDB list** (§5, U3): fast, compiled, IP-aware lookups that any rule can consult, usable as deny lists (IOC match) and allow lists (`not_match_key`). The edges are integrations: the **VirusTotal** integration (FIM extracts a new file's hash, integratord queries VirusTotal, a follow-up rule alerts on malicious verdicts — mind the free-tier API quota, verify current, and cache/select aggressively), custom webhook integrations to MISP or a commercial feed (export IOCs into CDB format on a schedule), and Shuffle/Cortex analyzers for on-demand enrichment during triage.
+Thin at the centre, strong at the edges. The centre is the **CDB list** (§5, U3): compiled, IP-aware lookups usable as deny lists and allow lists (`not_match_key`). The edges: **VirusTotal** integration (FIM new-file hash → integratord lookup → verdict rule; mind the free quota, verify current), scheduled MISP/commercial-feed exports into CDB format, and Shuffle/Cortex analyzers for triage enrichment.
 
-Operating a CDB feed well is a small pipeline, and each step has a failure mode:
+Run the feed as a pipeline: **ingest** into `key:value` lines with provenance in the value (severity splits via `match_key_value`); **expire** by rebuilding whole lists from source on schedule — March's C2 may be December's hospital; **deploy** with manager restart/reload (verify current) plus a must-match logtest proof; **measure** match rate per feed value (never matches = cost without signal; always matches = probably your CDN).
 
-1. **Ingest** — pull the feed (MISP export, vendor list, internal blocklist) into `key:value` lines; keep provenance in the value (`feed-name:confidence:date` style) so rules can split severity with `match_key_value`.
-2. **Expire** — TI decays. Rebuild the list from source on a schedule rather than appending forever; an IP that was C2 in March may be a hospital in December. Whole-list rebuilds make expiry automatic.
-3. **Deploy** — write the list file, then restart/reload the manager per your version's procedure (verify current) and prove the new list is live with a logtest line that should match.
-4. **Measure** — track match rate per feed value. A feed that never matches is cost without signal; a feed that matches constantly is probably matching your CDN.
-
-Matching patterns to standardise: outbound-to-listed-IP (U3), inbound-from-listed-IP on authentication failures (raise 100101-style rules), hash-on-new-file (FIM + VirusTotal or a hash CDB list with `match_key`), and domain lists against Sysmon EID 22 / DNS logs. IOC expiry, provenance and the allowlist are what separate a TI programme from a blocklist superstition.
+Standard patterns: outbound-to-listed-IP (U3), listed-IP raising authentication-failure rules, hash-on-new-file, domain lists vs Sysmon EID 22/DNS. Expiry, provenance and the allowlist separate a TI programme from blocklist superstition.
 
 ## 8. UEBA / analytics
 
-There is no native UEBA in Wazuh 4.x: no per-user risk score, no behavioural baselining engine, no ML anomaly models in the core platform (verify current before repeating this in a procurement document). Saying so plainly is better than discovering it mid-migration. What exists instead:
+No native UEBA in 4.x: no per-user risk score, behavioural baselining, or ML anomaly models in core (verify current before repeating in procurement). Say it plainly now, not mid-migration. What exists: **first-seen logic** (level-8 rules, `fts` decoder options) for "first logon from this source" signals; **counting correlations** (§5) approximating authentication-abuse analytics; **indexer analytics you build** (distinct users per source, bytes per agent/hour, rare parent→child pairs) as hunts/scheduled searches with indexer or external alerting (verify current); and **external UEBA** fed by Wazuh data if you own one.
 
-- **First-seen logic** in the ruleset tradition (level 8 "first time seen" rules, `fts` decoder options) — crude but useful for "first logon from this source" style signals.
-- **Counting correlations** (§5) that approximate behaviour analytics for authentication abuse: bursts, spraying approximations, success-after-failure.
-- **Indexer-side analytics you build**: aggregations over `wazuh-alerts-*` and state indices (distinct users per source IP, bytes per agent per hour, rare parent→child process pairs) saved as hunts or scheduled searches, with alerting via the indexer's alerting features or an external scheduler (verify current).
-- **External UEBA** fed by Wazuh alerts/inventory if the organisation already owns one.
-
-The honest framing for stakeholders: Wazuh gives you excellent host telemetry and a fast counting engine; behavioural analytics is a layer you add. Budget for that layer (people or product) if UEBA is a stated requirement, and do not let a `<mitre>` tag count be presented as analytics coverage.
+Framing: excellent host telemetry + fast counting engine; behavioural analytics is a layer you add and budget for. Never present a `<mitre>` tag count as analytics coverage.
 
 ## 9. Threat hunting
 
-Hunting happens in the dashboard's Discover/search over the alert and archive indices, using OpenSearch **DQL** (Dashboards Query Language) for interactive work and the OpenSearch query DSL/API for programmatic hunts. Because alerts carry decoded fields, hunts are fielded from the start — the skill is knowing which field spelling each source uses (`data.win.eventdata.ipAddress` for Windows, `data.srcip` for syslog-decoded sources; verify current field paths in your index pattern).
+Hunting is Discover/search over alert and archive indices: OpenSearch **DQL** interactively, query DSL/API programmatically. Alerts carry decoded fields, so hunts are fielded from the start — the skill is field spelling per source (`data.win.eventdata.ipAddress` vs `data.srcip`; verify current paths in your index pattern).
 
 Three hunts that pair with this guide's rules:
 
@@ -361,27 +345,21 @@ rule.id: 60122 and data.win.eventdata.ipAddress: "203.0.113.9"
 rule.groups: sysmon_event1 and data.win.eventdata.user: "CORP\\svc-backup"
 ```
 
-(Group spellings such as `sysmon_event1` vary by ruleset version — confirm the exact group on a known alert before building a hunt on it, verify current.) The workflow that turns hunts into detections: hunt in DQL → find the pattern → express it as a rule if the counting engine can hold it (§5) or as a scheduled indexer search if it needs aggregation → back-test the rule with logtest fixtures → promote. Hunts that need distinct-counts, byte sums or absence checks stay as scheduled searches; forcing them into XML rules produces the approximations flagged in the pack.
+(Group spellings vary by ruleset version — confirm on a known alert, verify current.) Hunt → pattern → rule if the counting engine can hold it, else scheduled indexer search → logtest back-test → promote. Distinct-counts, byte sums and absence checks stay as searches; forcing them into XML produces the pack's flagged approximations.
 
-Archive hunting is the other half: if `logall_json` is enabled, non-alert events are searchable too, which is what makes "show me every logon for this user last week" answerable. That capability is bought with indexer storage (§14) — decide retention for archives separately from alerts, and consider forwarding archives to cheaper storage while keeping alerts hot.
+Archive hunting (`logall_json` on) makes "every logon for this user last week" answerable — bought with indexer storage (§14). Set archive retention separately from alerts; consider cheaper archive storage with alerts kept hot.
 
 ## 10. Dashboards & reporting
 
-The dashboard ships modules rather than blank canvases: Security events (alert triage and trends), Integrity monitoring (FIM events and inventory), SCA (policy scores per agent), Vulnerabilities (the 4.8 global view), MITRE ATT&CK (technique coverage from rule tags), plus IT Hygiene/inventory views and compliance-oriented reporting (PCI DSS, GDPR, HIPAA, NIST 800-53 mappings ride along in rule groups such as `pci_dss_10.2.4`). Custom dashboards and visualisations are standard OpenSearch Dashboards objects over the same indices.
+Modules, not blank canvases: Security events, Integrity monitoring, SCA scores, Vulnerabilities (4.8 global view), MITRE ATT&CK (from rule tags), IT Hygiene/inventory, and compliance mappings carried in rule groups (`pci_dss_10.2.4`, GDPR, HIPAA, NIST 800-53). Custom dashboards are standard OpenSearch Dashboards objects.
 
-The five dashboards a SOC actually needs, mapped to Wazuh:
+Five dashboards a SOC needs: **(1) triage queue** — level 12+, 24h, by `agent.name`/`rule.id`, linked to the case tool; **(2) authentication abuse** — failures and 100102/100103 patterns by source/account; **(3) source health** — events per source with silence detection (§14); **(4) coverage & compliance** — SCA scores, vulnerability counts, FIM volume; **(5) tuning board** — volume per rule ID week over week, suppression hits.
 
-1. **Triage queue** — level 12+ alerts, last 24h, grouped by `agent.name` and `rule.id`, with a link out to the case tool. If analysts live anywhere, it is here.
-2. **Authentication abuse** — 60122/100101 failures and 100102/100103 patterns by source and account; this is the spraying/brute-force weather map.
-3. **Source health** — events per agent/source over time with silence detection. A source that stops sending is an incident until proven otherwise (§14).
-4. **Coverage & compliance** — SCA scores, vulnerability counts by severity, FIM change volume; the management-report surface.
-5. **Tuning board** — alert volume per rule ID week over week, top noisy rules, level-0 suppression hits. Tuning without this view is guesswork.
-
-Reporting caveats: MITRE coverage visualisations count *tags on rules that fired*, which is neither coverage nor testing — pair the module with the pack's tested-rule inventory before showing it to auditors. Scheduled PDF/email reporting exists via the dashboard's reporting features (verify current); for board-grade reports, export the numbers and write the narrative yourself.
+Caveats: the MITRE module counts *tags on rules that fired* — neither coverage nor testing; pair it with the tested-rule inventory before showing auditors. Scheduled reporting exists (verify current); for board reports, export numbers and write the narrative yourself.
 
 ## 11. SOAR / automation
 
-Wazuh's native automation is **active response**: when an alert matches a configured trigger (rule IDs, rule group, or minimum level), the manager instructs an agent (or itself) to run a script. Two blocks in the manager's `ossec.conf` define it: `<command>` (what to run; `timeout_allowed` yes/no) and `<active-response>` (when and where: `rules_id`/`rules_group`/`level`, `location` local/server/defined-agent/all, `timeout` for rollback). Stateful responses revert after the timeout (the classic `firewall-drop` block-for-600s); stateless ones fire once. Stock scripts include `firewall-drop`/`firewalld-drop`, `host-deny` and `disable-account`; custom scripts in any language receive the alert JSON and must honour the add/delete (apply/rollback) protocol.
+Native automation is **active response**: on a matching alert (rule IDs, group, or minimum level) the manager instructs an agent (or itself) to run a script. Two `ossec.conf` blocks define it: `<command>` (what; `timeout_allowed`) and `<active-response>` (when/where: `rules_id`/`rules_group`/`level`, `location`, `timeout` for rollback). Stateful responses revert after the timeout (`firewall-drop` for 600s); stateless fire once. Stock scripts: `firewall-drop`/`firewalld-drop`, `host-deny`, `disable-account`. Custom scripts receive alert JSON and must honour the add/delete protocol.
 
 Safety rules, learned the expensive way by every team that skips them:
 
@@ -391,6 +369,89 @@ Safety rules, learned the expensive way by every team that skips them:
 - **Mind the srcip gap.** Some Windows composite alerts do not populate the static `srcip` field that stock scripts expect (the address lives in `win.eventdata.ipAddress`); test the full alert→script path per rule, and parse the alert JSON in custom scripts rather than assuming fields.
 - **Account disable is a business decision.** `disable-account` on a service account can stop production. Require human approval (via Shuffle) for account actions; automate IP blocks and host isolation only where the blast radius is understood.
 
-Beyond the agent, **integratord** pushes alerts to Slack/PagerDuty/VirusTotal and custom webhooks, and the open-source SOAR pairing is **Shuffle** (playbooks: enrich → approve → act) with **TheHive** (cases) and Cortex (analyzers). The reference flow for this guide's rules: level-14 alert → Shuffle workflow enriches the IP/user in TheHive → analyst approves containment → Shuffle calls the Wazuh API/active response or the firewall API → case closes with the tuning note attached. That is the SOAR this platform has: assembled, not built-in — price the assembly honestly in the roadmap (§13, Phase 4).
+Beyond the agent, **integratord** pushes alerts to Slack/PagerDuty/VirusTotal/webhooks, and the open-source SOAR pairing is **Shuffle** (enrich → approve → act) + **TheHive** (cases) + Cortex (analyzers). Reference flow: level-14 alert → Shuffle enriches IP/user in TheHive → analyst approves → Shuffle calls Wazuh API/active response or the firewall API → case closes with the tuning note. SOAR here is assembled, not built-in — price the assembly in Phase 4.
 
 > **Interview angle:** "Risks of active response?" — A wrong rule becomes a wrong *action* at machine speed: self-DoS from blocking your own infrastructure, production outages from disabling service accounts, and attacker-triggered blocking (spoofed sources turning your automation into their DoS tool). Controls: high-fidelity rule binding, allowlists, rollback timeouts, and human approval for irreversible actions.
+
+## 12. Worked investigation walkthrough
+
+**Scenario — "Night Shift".** 02:10. An external address brute-forces RDP/VPN authentication against the service account `svc-backup` on `WIN-SRV01`. At 02:13 a logon succeeds from a foreign IP. Minutes later LSASS is accessed, volume shadow copies are deleted, and the host opens an outbound connection to a threat-intel-listed IP. This is U1, the pack's LSASS rule, U2 and U3 firing in order. Here is the same incident worked in Wazuh's UI.
+
+**02:13 — the alert that matters.** Security events shows level-14 rule **100103**, "Brute-force logon succeeded: svc-backup from 203.0.113.9", above rule 100102 (level 10, tenth failure) and the 100101 failure run from 02:10. First move: filter to `agent.name: "WIN-SRV01"`, widen to ±2h — the agent is Wazuh's closest thing to an incident container, so the timeline is built around it. The webhook has already opened a TheHive case from the level-14 alert; the case is now the system of record. Attach the 100102/100101 alerts as observables.
+
+**02:16 — pivots.** Pivot on `data.win.eventdata.targetUserName: "svc-backup"`: a 4672 special-privileges logon follows the success. Pivot on the user's processes (hunt H3, §9): `cmd.exe` spawns from the RDP session, then rule **100211** (level 12, Sysmon EID 10 LSASS access) fires at 02:17. Credential theft is now assumed: every credential that touched this host is in scope.
+
+**02:19 — impact.** Rule **100201** (level 14): `vssadmin.exe Delete Shadows /all /quiet` under `svc-backup`. FIM corroborates from a second telemetry family — a burst of syscheck modifications minutes later, who-data naming the process. Two independent families telling one story converts suspicion into declaration.
+
+**02:21 — egress.** Rule **100302** (level 12): outbound 10.0.5.23 → 203.0.113.66, TI-matched. Pivot on `data.dstip: "203.0.113.66"` estate-wide: only WIN-SRV01. Pivot on `svc-backup` logons without the agent filter: no second host — yet, which is why the hunt stays open after containment.
+
+**Scoping hunt.** Before containment: H1 (all level-10+ on the agent) plus a 7-day success-logon hunt for `svc-backup` from non-baseline sources (archives permitting). Record both queries in the case — a hunt you cannot re-run is an anecdote.
+
+**Containment** (Shuffle playbook; analyst approves two actions, defers one):
+
+1. **Block both IPs** — `firewall-drop` on WIN-SRV01 for 203.0.113.9 (stateful, 3600s, allowlist-checked) and a perimeter block for 203.0.113.66. The custom script parses `win.eventdata.ipAddress` from the alert JSON — the srcip gap (§11) is why it was written that way.
+2. **Disable `svc-backup`** — human-approved, not automated: it runs production backups, and the business accepts a missed cycle over a live intruder. AD reset/session revocation follows.
+3. **Host isolation** — deferred 15 minutes for volatile evidence capture, then isolated via firewall/EDR API (Wazuh has no one-click isolate); the case records who approved the delay.
+
+**Closure.** Host rebuilt (shadow copies and OS trust are both gone), `svc-backup` rotated everywhere, 7-day hunt clean, TI list gains 203.0.113.9 with provenance `night-shift-ir` (rebuilt, restarted, logtest proof in the case). Lessons filed: a privileged-account brute-force variant at frequency 5 would have paged at 02:11; RDP exposure for service accounts is removed at the network layer — no rule should catch what a firewall could have prevented.
+
+> **Interview angle:** "Wazuh has no case object — how do you run investigations?" — Alerts are indexer documents grouped by view (agent, user, time); the case lives in TheHive (or your ITSM), created by webhook from high-level alerts, with Shuffle for enrichment and approved containment. The SIEM detects; the case tool remembers.
+
+## 13. Implementation roadmap
+
+Eight weeks, standard phases. A small estate (single-node, one Windows domain, one firewall) can compress Phases 3–4 into Weeks 5–6; the phase order matters more than the calendar.
+
+| Phase | Weeks | Work | Exit criteria |
+|---|---|---|---|
+| **Phase 0 — Decisions expensive to change** | Week 0 | Tenancy, retention (alerts vs archives), ISM policy, agent-group/naming conventions, RBAC, case-tool choice, 4.x version pin + upgrade cadence | Signed design note; retention costed vs storage |
+| **Phase 1 — Foundations & priority ingestion** | Weeks 1–2 | Clustered manager/indexer/dashboard, agent rollout by group (canary first), Windows Security + Sysmon, Linux auth + auditd, firewall syslog, time sync | Source-health green; correct timestamps; silence alerting live |
+| **Phase 2 — Parsing validation & use-case mapping** | Weeks 3–4 | Decoders (JSON first), logtest fixtures per source, field-spelling inventory, map the pack's 10 rules to your data, stock-rule audit | Passing fixture per source; field inventory published |
+| **Phase 3 — Detection hardening, TI & baseline** | Weeks 5–6 | U1–U3 + pack in observe mode (paging off), CDB TI pipeline with expiry + restart proof, FIM who-data on crown-jewel paths, SCA, vulnerability detection, 2-week FP baseline | FP rate per rule measured; TI updates proven; FIM noise in budget |
+| **Phase 4 — Response, automation & reporting** | Weeks 7–8 | Paging at 12+, active response on high-fidelity rules only, Shuffle/TheHive playbooks (top 3 scenarios), five dashboards (§10), Night Shift tabletop | Tabletop passed; every automation has owner, allowlist, rollback |
+
+## 14. Tuning & pitfalls
+
+The top eight, symptom → cause → fix:
+
+| # | Symptom | Cause | Fix |
+|---|---|---|---|
+| 1 | Alert flood from one rule | Stock level too high for your estate; chatty Sysmon/FIM source | Level-0 child (`if_sid` parent + benign pattern) suppresses the known-good slice; never fix noise by deleting the detection |
+| 2 | Custom rule never fires | Field not decoded; parent SID drifted after upgrade; level-0 sibling claims the event first | Logtest phase by phase; `grep` parent SID in installed ruleset; re-run fixtures after upgrades |
+| 3 | Correlation counts wrong | `same_srcip` on Windows (address is `win.eventdata.ipAddress`); version frequency semantics | `same_field` for dynamic fields; calibrate frequency with a logtest sequence |
+| 4 | TI list updated, matches unchanged | CDB lists load at analysisd start | Restart/reload (verify current); prove with a must-match logtest line |
+| 5 | Indexer disk fills in weeks | `logall_json` without retention discipline; FIM diffs on large files | Separate ISM for alerts vs archives; `nodiff` on bulky paths; measure GB/day per source |
+| 6 | 03:00 alert storms | `log_alert_level` lowered globally; no `ignore` on composites | Keep level at 3; set `ignore`; route by level (12+ pages) |
+| 7 | Source silently stops | Agent down, UDP loss, wodle credential expiry; absence isn't an event | Source-health dashboard + silence alerting (scheduled search). Treat silence as an incident |
+| 8 | Active response blocks wrongly | Broad level/group binding, no allowlist/timeout, missing alert field | Bind to rule IDs, `white_list`, timeouts, test alert→script fields (§11) |
+
+Two daily tools: **level-0 suppression** (child rule, `if_sid` the noisy parent, field test for the benign slice — detection survives) and **`overwrite="yes"`** for stock-rule level/description changes (chaining conditions are not overwritten; structural changes belong in children). Meta-rule: every tuning change ships a fixture proving the suppressed case *and* a still-firing true positive. A suppression without a positive control is a blind spot with paperwork.
+
+> **Interview angle:** "How do you tune a noisy Wazuh rule without disabling it?" — Level-0 child rule scoped to the benign pattern (specific source, account, or parent process), a positive-control fixture proving real attacks still fire, and a tuning-board metric showing volume before/after. Disabling is the last resort, not the first.
+
+## 15. Migration notes
+
+Moving *to* Wazuh from the other three platforms in this section — what translates, what doesn't:
+
+**From Google SecOps.** YARA-L multi-event rules map only for threshold/sequence shapes; UDM discipline becomes your field-spelling inventory (§4); entity risk has no equivalent (§8) — plan the case-tool risk view first. Retrohunt becomes archive hunting, available only if you pay the `logall_json` bill. You gain host-state telemetry (FIM/SCA/vuln) and a home-runnable lab.
+
+**From IBM QRadar.** Building blocks → rule groups/parents; reference sets → CDB lists (mind restart-to-reload); AQL → DQL/DSL, with several rules landing as scheduled indexer searches because AQL aggregation has no rule-engine equivalent. Offenses have no counterpart — the offense-indexing choice reappears as TheHive case grouping. EPS thinking evaporates; retention thinking replaces it.
+
+**From FortiSIEM.** CMDB-driven conditions (device type, business service, criticality) have no native equivalent — approximate with agent groups, critical-asset CDB lists, and case-tool enrichment. Absence/baseline rules become scheduled searches; incident auto-clear becomes case workflow. Threshold/sequence detections, TI lists (→ CDB) and compliance expectations (→ SCA + rule groups) transfer cleanly.
+
+**What never translates:** content depending on the source platform's data-model guarantees, risk scores, or case workflow. Migrate detections as ideas with fixtures, re-express each in Wazuh's dialect, prove with logtest — a rule translated without a fixture was merely transcribed.
+
+### Summary
+
+Wazuh is an agent-first, streaming rule engine over an OpenSearch store: decoders make fields, XML rules count and sequence them, CDB lists add TI, FIM/SCA/vulnerability modules add host state, and active response plus Shuffle/TheHive add the response and case layers the core deliberately lacks. Its economics (free core, costs in infrastructure and people) reward teams willing to own the engineering; its limits (no distinct-count correlation, no UEBA, no case object) punish teams who assume the commercial-SIEM feature list came with the download. Build it in the Phase 0–4 order, test every rule with logtest fixtures, and it earns its place as the lab-grade, production-capable SIEM in this section.
+
+### Further reading
+
+Vendor documentation only:
+
+- Rules syntax (4.10): https://documentation.wazuh.com/4.10/user-manual/ruleset/ruleset-xml-syntax/rules.html
+- Decoders syntax: https://documentation.wazuh.com/4.8/user-manual/ruleset/ruleset-xml-syntax/decoders.html
+- Rules classification (levels): https://documentation.wazuh.com/current/user-manual/ruleset/rules/rules-classification.html
+- Log data collection configuration: https://documentation.wazuh.com/current/user-manual/capabilities/log-data-collection/configuration.html
+- Detecting a brute-force attack (proof of concept): https://documentation.wazuh.com/4.8/proof-of-concept-guide/detect-brute-force-attack.html
+- File integrity monitoring (proof of concept): https://documentation.wazuh.com/current/proof-of-concept-guide/poc-file-integrity-monitoring.html
+- Vulnerability detection configuration: https://documentation.wazuh.com/current/user-manual/capabilities/vulnerability-detection/configuring-scans.html

@@ -1,7 +1,7 @@
 # Rules Index
 
 Stable, citable IDs for every explained detection in this repository. Cite a rule as e.g. `SOC-WIN-007` in tickets, reports, and pull requests; IDs never change when titles are edited. MITRE ATT&CK IDs are as cited in each pack (ATT&CK v20 renumbered a few defense-impairment techniques — Sigma files carry the current IDs).
-**Total: 151 rules across 11 packs.**
+**Total: 137 platform-neutral detections across 10 packs, plus 44 platform implementations in 4 dialect packs (counted separately — translations, not new detections).**
 
 ## Windows (`rules/windows.md`)
 
@@ -190,7 +190,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-EDR-014 | Pre-encryption file discovery (mass enumeration) | T1083 |
 | SOC-EDR-015 | Mass writes to network shares from one host | T1486, T1021.002 |
 
-## Google SecOps (YARA-L) (`rules/google-secops.md`)
+## Google SecOps (`rules/google-secops.md`) — platform implementations
 
 | ID | Rule | MITRE ATT&CK |
 |----|------|--------------|
@@ -209,3 +209,47 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-GSEC-013 | Threat-intelligence indicator match | T1071 |
 | SOC-GSEC-014 | Risk accumulation: repeated low-severity anomalies for one user | T1078 |
 
+## IBM QRadar (`rules/ibm-qradar.md`) — platform implementations
+
+| ID | Rule | MITRE ATT&CK |
+|----|------|--------------|
+| SOC-QRADAR-001 | Brute force followed by successful logon (U1) | T1110.001 |
+| SOC-QRADAR-002 | Shadow-copy deletion (U2) | T1490 |
+| SOC-QRADAR-003 | Outbound connection to a known-bad IP (U3) | T1071 |
+| SOC-QRADAR-004 | Password spraying across many accounts | T1110.003 |
+| SOC-QRADAR-005 | MFA fatigue (push-bombing) | T1621 |
+| SOC-QRADAR-006 | LSASS credential access | T1003.001 |
+| SOC-QRADAR-007 | Audit log cleared | T1070.001 |
+| SOC-QRADAR-008 | Privileged group membership added | T1098 |
+| SOC-QRADAR-009 | DNS tunnelling indicators | T1071.004 |
+| SOC-QRADAR-010 | Large outbound data transfer | T1048 |
+
+## FortiSIEM (`rules/fortisiem.md`) — platform implementations
+
+| ID | Rule | MITRE ATT&CK |
+|----|------|--------------|
+| SOC-FORTI-001 | Brute force followed by successful logon (U1) | T1110.001 |
+| SOC-FORTI-002 | Shadow-copy deletion (U2) | T1490 |
+| SOC-FORTI-003 | Threat-intelligence IP match (U3) | T1071 |
+| SOC-FORTI-004 | Password spraying across many accounts | T1110.003 |
+| SOC-FORTI-005 | MFA fatigue (push bombing) | T1621 |
+| SOC-FORTI-006 | LSASS memory access | T1003.001 |
+| SOC-FORTI-007 | Audit log cleared | T1070.001 |
+| SOC-FORTI-008 | New member added to a privileged group | T1098 |
+| SOC-FORTI-009 | DNS tunnelling indicators | T1071.004 |
+| SOC-FORTI-010 | Large outbound data transfer | T1048 |
+
+## Wazuh (`rules/wazuh.md`) — platform implementations
+
+| ID | Rule | MITRE ATT&CK |
+|----|------|--------------|
+| SOC-WAZUH-001 | Brute-force logon that succeeded (U1) | T1110.001 |
+| SOC-WAZUH-002 | Shadow-copy deletion (U2) | T1490 |
+| SOC-WAZUH-003 | Outbound connection to a known-bad IP (U3) | T1071.001 |
+| SOC-WAZUH-004 | Password spraying across many accounts | T1110.003 |
+| SOC-WAZUH-005 | LSASS process access (credential dumping) | T1003.001 |
+| SOC-WAZUH-006 | Security audit log cleared | T1070.001 |
+| SOC-WAZUH-007 | Member added to a privileged group | T1098 |
+| SOC-WAZUH-008 | DNS tunnelling indicators | T1071.004 |
+| SOC-WAZUH-009 | Large outbound data transfer (possible exfiltration) | T1048.003 |
+| SOC-WAZUH-010 | SSH authorized_keys modified (FIM showcase) | T1098.004 |
