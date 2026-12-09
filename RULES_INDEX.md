@@ -1,7 +1,7 @@
 # Rules Index
 
 Stable, citable IDs for every explained detection in this repository. Cite a rule as e.g. `SOC-WIN-007` in tickets, reports, and pull requests; IDs never change when titles are edited. MITRE ATT&CK IDs are as cited in each pack (ATT&CK v20 renumbered a few defense-impairment techniques — Sigma files carry the current IDs).
-**Total: 137 rules across 10 packs.**
+**Total: 151 rules across 11 packs.**
 
 ## Windows (`rules/windows.md`)
 
@@ -189,4 +189,23 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-EDR-013 | Backup catalog and recovery-data deletion | T1490 |
 | SOC-EDR-014 | Pre-encryption file discovery (mass enumeration) | T1083 |
 | SOC-EDR-015 | Mass writes to network shares from one host | T1486, T1021.002 |
+
+## Google SecOps (YARA-L) (`rules/google-secops.md`)
+
+| ID | Rule | MITRE ATT&CK |
+|----|------|--------------|
+| SOC-GSEC-001 | Brute force followed by successful logon | T1110.001 |
+| SOC-GSEC-002 | Password spraying across many accounts | T1110.003 |
+| SOC-GSEC-003 | Impossible travel | T1078 |
+| SOC-GSEC-004 | MFA fatigue (push bombing) | T1621 |
+| SOC-GSEC-005 | LSASS memory access | T1003.001 |
+| SOC-GSEC-006 | Shadow copy deletion | T1490 |
+| SOC-GSEC-007 | Audit log cleared | T1070.001 |
+| SOC-GSEC-008 | New member added to a privileged group | T1098, T1098.007 |
+| SOC-GSEC-009 | DNS tunnelling indicators | T1071.004, T1048.003 |
+| SOC-GSEC-010 | Beaconing to a rare external destination | T1071.001, T1571 |
+| SOC-GSEC-011 | Mailbox forwarding rule created | T1114.003 |
+| SOC-GSEC-012 | Large outbound data transfer | T1048, T1567 |
+| SOC-GSEC-013 | Threat-intelligence indicator match | T1071 |
+| SOC-GSEC-014 | Risk accumulation: repeated low-severity anomalies for one user | T1078 |
 
