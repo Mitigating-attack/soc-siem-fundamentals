@@ -1,10 +1,12 @@
 """Theme + components for the SOC & SIEM Fundamentals deck series.
 
-Implements presentations/DESIGN.md §3 (dark 16:9, one accent, WCAG
-contrast assertion, alt text on diagrams, real title placeholders).
-Fonts: Arial (LibreOffice substitutes metric-compatible Liberation Sans
-for PDF export) and Liberation Mono for code (Consolas unavailable on
-the export machine; per DESIGN §3.3 the whole series switches).
+Implements presentations/DESIGN.md §3 with Theme B "Terminal Green"
+(presentations/theme-samples/THEMES.md): near-black background,
+matrix-green accents, monospace headings, WCAG contrast assertion,
+alt text on diagrams, real title placeholders. Title slides carry the
+series promo lockup; content-slide footers carry the brand, repo URL
+and slide number.
+Fonts: Liberation Mono (headings, kickers, code), Arial (body).
 """
 from pptx.util import Inches, Pt, Emu
 from pptx.dml.color import RGBColor
@@ -12,21 +14,23 @@ from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.oxml.ns import qn
 
-# ---- tokens (DESIGN §3.2) ----
-BG = RGBColor(0x0B, 0x12, 0x20)
-SURFACE = RGBColor(0x16, 0x21, 0x3A)
-SURFACE_ALT = RGBColor(0x1E, 0x2C, 0x4A)
-BORDER = RGBColor(0x2A, 0x3A, 0x5C)
-TEXT = RGBColor(0xE6, 0xED, 0xF7)
-MUTED = RGBColor(0xA9, 0xB6, 0xCC)
-ACCENT = RGBColor(0x2D, 0xD4, 0xBF)
+# ---- tokens (Theme B — Terminal Green) ----
+BG = RGBColor(0x05, 0x08, 0x05)
+SURFACE = RGBColor(0x0D, 0x14, 0x0D)
+SURFACE_ALT = RGBColor(0x14, 0x21, 0x14)
+BORDER = RGBColor(0x1F, 0x3D, 0x24)
+TEXT = RGBColor(0xE4, 0xF5, 0xE4)
+MUTED = RGBColor(0xA7, 0xC4, 0xA7)
+ACCENT = RGBColor(0x4A, 0xDE, 0x80)
+ACCENT2 = RGBColor(0xA3, 0xE6, 0x35)
 CAUTION = RGBColor(0xFB, 0xBF, 0x24)
-CODE_BG = RGBColor(0x0A, 0x0F, 0x1A)
-CODE_KW = RGBColor(0x7D, 0xD3, 0xFC)
-CODE_STR = RGBColor(0xFC, 0xA5, 0xA5)
-CODE_COM = RGBColor(0x8B, 0x9B, 0xB4)
+CODE_BG = RGBColor(0x02, 0x04, 0x02)
+CODE_KW = RGBColor(0x4A, 0xDE, 0x80)
+CODE_STR = RGBColor(0xA3, 0xE6, 0x35)
+CODE_COM = RGBColor(0x7F, 0xA3, 0x7F)
 
 FONT = "Arial"
+HEAD_FONT = "Liberation Mono"
 CODE_FONT = "Liberation Mono"
 
 W, H = 13.333, 7.5
@@ -58,6 +62,7 @@ def check_contrast():
         (MUTED, BG), (MUTED, SURFACE), (ACCENT, BG), (ACCENT, SURFACE),
         (CAUTION, BG), (CAUTION, SURFACE), (CODE_KW, CODE_BG),
         (CODE_STR, CODE_BG), (CODE_COM, CODE_BG), (BG, ACCENT),
+        (ACCENT2, BG), (ACCENT2, SURFACE),
     ]
     bad = [(a, b, round(contrast(a, b), 2)) for a, b in pairs if contrast(a, b) < 4.5]
     assert not bad, f"contrast below 4.5:1: {bad}"
@@ -125,10 +130,13 @@ def _text(slide, x, y, w, h, runs, size=20, color=TEXT, bold=False, align=PP_ALI
     return tb
 
 
+BRAND = "The Blue Team Files · Red Team Revolution"
+
+
 def _footer(slide, deck_short, n, total):
-    _text(slide, MARGIN, FOOTER_Y, 5.5, 0.3, REPO, size=11, color=MUTED)
-    _text(slide, 5.4, FOOTER_Y, 2.6, 0.3, deck_short, size=11, color=MUTED, align=PP_ALIGN.CENTER)
-    _text(slide, W - MARGIN - 1.2, FOOTER_Y, 1.2, 0.3, f"{n} / {total}", size=11, color=MUTED, align=PP_ALIGN.RIGHT)
+    _text(slide, MARGIN, FOOTER_Y, 4.6, 0.3, BRAND, size=11, color=MUTED)
+    _text(slide, 6.2, FOOTER_Y, 4.8, 0.3, REPO, size=10, color=MUTED, align=PP_ALIGN.RIGHT)
+    _text(slide, W - MARGIN - 1.1, FOOTER_Y, 1.1, 0.3, f"{n} / {total}", size=11, color=MUTED, align=PP_ALIGN.RIGHT)
 
 
 def _notes(slide, text, source):
@@ -144,7 +152,8 @@ def content_slide(prs, title, deck_short, n, total, notes, source, purpose=None)
     tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
     p = tf.paragraphs[0]; p.text = title
     p.alignment = PP_ALIGN.LEFT
-    p.font.name = FONT; p.font.size = Pt(30); p.font.bold = True; p.font.color.rgb = TEXT
+    p.font.name = HEAD_FONT; p.font.bold = True; p.font.color.rgb = TEXT
+    p.font.size = Pt(29 if len(title) <= 44 else (26 if len(title) <= 52 else 23))
     rule = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(MARGIN), Inches(1.18), Inches(2.0), Inches(0.05))
     rule.fill.solid(); rule.fill.fore_color.rgb = ACCENT; rule.line.fill.background(); rule.shadow.inherit = False
     if purpose:
@@ -154,18 +163,32 @@ def content_slide(prs, title, deck_short, n, total, notes, source, purpose=None)
     return slide
 
 
-def title_slide(prs, deck_no, title, subtitle, notes, source):
+def title_slide(prs, deck_no, title, subtitle, notes, source, metrics=None):
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _bg(slide)
-    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(MARGIN), Inches(2.2), Inches(0.12), Inches(2.8))
+    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(MARGIN), Inches(1.55), Inches(0.12), Inches(3.1))
     bar.fill.solid(); bar.fill.fore_color.rgb = ACCENT; bar.line.fill.background(); bar.shadow.inherit = False
-    _text(slide, MARGIN + 0.45, 2.2, 11.5, 0.4, f"DECK {deck_no}", size=16, color=ACCENT, bold=True)
-    t = slide.shapes.add_textbox(Inches(MARGIN + 0.45), Inches(2.6), Inches(11.8), Inches(1.6))
+    _text(slide, MARGIN + 0.45, 1.55, 8.5, 0.4, "THE BLUE TEAM FILES", size=17, color=ACCENT, bold=True, font=HEAD_FONT)
+    _text(slide, W - MARGIN - 3.2, 1.55, 3.2, 0.4, f"DECK {deck_no}", size=13, color=MUTED, bold=True, font=HEAD_FONT, align=PP_ALIGN.RIGHT)
+    t = slide.shapes.add_textbox(Inches(MARGIN + 0.45), Inches(2.0), Inches(11.8), Inches(1.5))
     tf = t.text_frame; tf.word_wrap = True
     tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
     p = tf.paragraphs[0]; p.text = title
-    p.font.name = FONT; p.font.size = Pt(44); p.font.bold = True; p.font.color.rgb = TEXT
-    _text(slide, MARGIN + 0.45, 4.35, 11.8, 0.7, subtitle, size=21, color=MUTED)
+    p.font.name = HEAD_FONT; p.font.size = Pt(44); p.font.bold = True; p.font.color.rgb = TEXT
+    _text(slide, MARGIN + 0.45, 3.15, 11.8, 0.7, subtitle, size=21, color=MUTED)
+    _text(slide, MARGIN + 0.45, 4.05, 11.8, 0.5,
+          [[("Red Team Revolution", {"bold": True, "color": TEXT}), ("  ·  by Rizwan Ahmed", {"color": MUTED})]], size=18)
+    cards = metrics or [("137", "detections", "10 rule packs"),
+                        ("44", "platform implementations", "4 dialects"),
+                        ("4", "SIEMs compared", "one template")]
+    gap = 0.3
+    cw = (CONTENT_W - gap * (len(cards) - 1)) / len(cards)
+    for i, (num, label, sub) in enumerate(cards):
+        x = MARGIN + i * (cw + gap)
+        _box(slide, x, 4.85, cw, 1.25, radius=0.06)
+        _text(slide, x + 0.25, 4.98, cw - 0.5, 0.55, num, size=30, color=ACCENT, bold=True, font=HEAD_FONT)
+        _text(slide, x + 0.25, 5.55, cw - 0.5, 0.3, label, size=14, color=TEXT, bold=True)
+        _text(slide, x + 0.25, 5.82, cw - 0.5, 0.3, sub, size=12, color=MUTED)
     _text(slide, MARGIN, 6.9, 8.5, 0.35, f"SOC & SIEM Fundamentals · {REPO}", size=13, color=MUTED)
     _text(slide, W - MARGIN - 3.2, 6.9, 3.2, 0.35, "Last verified 2026-12", size=13, color=MUTED, align=PP_ALIGN.RIGHT)
     _notes(slide, notes, source)
@@ -196,7 +219,7 @@ def metric_cards(slide, cards, y=CONTENT_Y + 0.5, h=2.2):
         _box(slide, x, y, w, h, radius=0.06)
         nsize = 44 if len(num) <= 6 else (30 if len(num) <= 14 else 23)
         _text(slide, x + 0.25, y + 0.28, w - 0.5, 0.85, num, size=nsize, color=ACCENT, bold=True,
-              anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0)
+              font=HEAD_FONT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0)
         _text(slide, x + 0.25, y + 1.16, w - 0.5, 0.58, label, size=15, color=TEXT, bold=True, line_spacing=1.05)
         if sub:
             _text(slide, x + 0.25, y + h - 0.46, w - 0.5, 0.42, sub, size=12.5, color=MUTED, line_spacing=1.05)

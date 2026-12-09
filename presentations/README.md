@@ -1,6 +1,8 @@
 # Presentations
 
-Slide decks that teach this repo's content, led by the [SIEM Platforms](../guides/siem-platforms/README.md) section. Dark-theme 16:9, speaker notes on every slide (each note ends with its guide source), PPTX + PDF per deck. Design spec: [DESIGN.md](DESIGN.md).
+Slide decks that teach this repo's content, led by the [SIEM Platforms](../guides/siem-platforms/README.md) section. Terminal Green theme (near-black, matrix-green accents, monospace headings — see [theme-samples/THEMES.md](theme-samples/THEMES.md)), 16:9, speaker notes on every slide (each note ends with its guide source), PPTX + PDF per deck. Every deck opens with the series title lockup and carries the brand footer. Design spec: [DESIGN.md](DESIGN.md).
+
+Decks 00–07 each include a **Concepts, with examples** section — parsing, normalization, enrichment, correlation, tuning, MITRE mapping and metrics explained with worked examples (real log lines, annotated rules, tuning numbers) before the detection deep-dives.
 
 **The one rule:** slides say only what the guides say. Every number, date, field name and code line comes from a file in this repo; code and tables are pulled from the guides at build time, so decks cannot drift from the text.
 
@@ -25,7 +27,7 @@ Batches are reviewed against the guides before the next batch starts (DESIGN.md 
 
 - **Present:** open the PPTX (PowerPoint/LibreOffice) — speaker notes carry the narration and the source for every claim. The PDF is the same deck for sharing/printing; GitHub previews it inline.
 - **Learn solo:** read the PDF with the matching guide open; notes name the guide section for each slide.
-- **Teach:** each deck runs ~20–30 minutes at ~1 minute per slide; platform decks (01/03/04/05) share one skeleton so two decks can be compared slide by slide.
+- **Teach:** each deck runs ~25–35 minutes at ~1 minute per slide; platform decks (01/03/04/05) share one skeleton so two decks can be compared slide by slide.
 
 ## Rebuild
 
