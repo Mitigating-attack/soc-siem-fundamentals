@@ -95,7 +95,7 @@
 - **Detects:** The `auditd` service being stopped, disabled, or reconfigured — the Linux equivalent of clearing the Windows event log.
 - **Why it matters:** If `auditd` is off, the events every other rule in this pack depends on stop being generated. Attackers disable auditing before doing the things they don't want recorded.
 - **Log source & key fields:** `auditd` events `DAEMON_END`, `DAEMON_CONFIG`, `CONFIG_CHANGE`; system log lines for `auditd` service stop; `systemctl stop auditd`. Note: the stop event itself is written before the daemon exits, so it survives if logs are forwarded in real time.
-- **MITRE ATT&CK:** T1685.001 — Impair Defenses: Disable Windows Event Logging (the Linux equivalent — auditd is the Linux auditing service; MITRE's technique name is Windows-focused but the behaviour is the same).
+- **MITRE ATT&CK:** T1685.004 — Disable or Modify Tools: Disable or Modify Linux Audit System Log (the Linux member of the v20 Defense Impairment family; auditd is the Linux auditing service).
 - **False positives:** Legitimate maintenance by administrators. Require a change ticket; anything outside a maintenance window is high severity.
 
 ## Implementing these rules

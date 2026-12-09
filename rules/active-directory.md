@@ -95,7 +95,7 @@
 - **Detects:** NTLM authentication being used in unusual ways — NTLM logons from machines that normally use Kerberos, or NTLM relayed from one machine to another.
 - **Why it matters:** NTLM relay attacks let an attacker capture an authentication attempt and replay it against another server, gaining access without knowing the password. It is a common lateral-movement technique in Windows networks.
 - **Log source & key fields:** Security events 4624 (logon type 3, network) with `AuthenticationPackageName` = NTLM, combined with NTLM audit logs (event 8001/8002 in the NTLM operational log). Key signals: NTLM from a machine that normally uses Kerberos, and NTLM logons to servers the user never accesses.
-- **MITRE ATT&CK:** T1557.002 — Adversary-in-the-Middle: LLMNR/NBT-NS Poisoning and SMB Relay.
+- **MITRE ATT&CK:** T1557.001 — Adversary-in-the-Middle: Name Resolution Poisoning and SMB Relay.
 - **False positives:** Legacy applications and some services still require NTLM. Baseline which systems legitimately use NTLM and alert on the rest.
 
 ## 13. Domain controller security log cleared

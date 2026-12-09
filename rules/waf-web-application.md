@@ -95,7 +95,7 @@
 - **Detects:** The WAF's blocking rules being turned off, switched from blocking to logging-only, or a specific rule being disabled.
 - **Why it matters:** An attacker who can disable the WAF removes the application's shield. Even an innocent change leaves the application exposed until someone notices.
 - **Log source & key fields:** WAF management/audit logs. Fields: the administrator account, the rule or mode changed, the old and new values, the source of the change.
-- **MITRE ATT&CK:** T1562.004 — Impair Defenses: Disable or Modify System Firewall.
+- **MITRE ATT&CK:** T1686 — Disable or Modify System Firewall (a WAF is the web tier's firewall; disabling it or dropping it to detection-only impairs that control).
 - **False positives:** Legitimate tuning during troubleshooting or a false-positive investigation. Require a change ticket; anything outside a change window is high severity, and the change should have an expiry time after which blocking is restored.
 
 ## Implementing these rules

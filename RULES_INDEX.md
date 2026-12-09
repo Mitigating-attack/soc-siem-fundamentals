@@ -1,6 +1,6 @@
 # Rules Index
 
-Stable, citable IDs for every explained detection in this repository. Cite a rule as e.g. `SOC-WIN-007` in tickets, reports, and pull requests; IDs never change when titles are edited. MITRE ATT&CK IDs pin **ATT&CK v20** throughout (v20 renumbered the defense-impairment family: T1070.001 → T1685.005, T1562.001 → T1685, T1562.002 → T1685.001; packs, index and Sigma files all carry the v20 IDs).
+Stable, citable IDs for every explained detection in this repository. Cite a rule as e.g. `SOC-WIN-007` in tickets, reports, and pull requests; IDs never change when titles are edited. MITRE ATT&CK IDs pin **ATT&CK v20** throughout (ATT&CK v19 revoked the T1562 Impair Defenses family into Defense Impairment, TA0112, and v20 carries the new IDs: T1070.001 → T1685.005, T1070.002 → T1685.006, T1562.001 → T1685, T1562.002 → T1685.001, T1562.004 → T1686, T1562.007 → T1686.001, T1562.008 → T1685.002, T1562.012 → T1685.004; packs, index and Sigma files all carry the v20 IDs).
 **Total: 137 platform-neutral detections across 10 packs, plus 44 platform implementations in 4 dialect packs (counted separately — translations, not new detections).**
 
 ## Windows (`rules/windows.md`)
@@ -38,7 +38,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-LIN-009 | Kernel module loaded | T1547.006 |
 | SOC-LIN-010 | Password or shadow file read | T1003.008 |
 | SOC-LIN-011 | Shell history cleared or timestamps altered | T1070.003, T1070.006 |
-| SOC-LIN-012 | Audit daemon stopped or disabled | T1685.001 |
+| SOC-LIN-012 | Audit daemon stopped or disabled | T1685.004 |
 
 ## Firewall & Network (`rules/firewall-network.md`)
 
@@ -47,15 +47,15 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-FW-001 | Port scanning (many ports, one source) | T1046 |
 | SOC-FW-002 | Host sweep (one port, many hosts) | T1046 |
 | SOC-FW-003 | Inbound connection attempts to management ports | T1133 |
-| SOC-FW-004 | Outbound connection to a known-bad address | T1090.002, T1071.001 |
+| SOC-FW-004 | Outbound connection to a known-bad address | T1090.002, T1071 |
 | SOC-FW-005 | Large outbound data transfer (possible exfiltration) | T1048.003, T1041 |
 | SOC-FW-006 | SMB or RDP exposed to the internet | T1133, T1021.002 |
-| SOC-FW-007 | Firewall rule or policy changed | T1562.004 |
+| SOC-FW-007 | Firewall rule or policy changed | T1686 |
 | SOC-FW-008 | Firewall administrator login from an unusual source | T1078 |
 | SOC-FW-009 | DNS tunnelling indicators | T1048.003, T1071.004 |
 | SOC-FW-010 | Beaconing (regular callbacks to an external host) | T1071.001 |
 | SOC-FW-011 | VPN login anomalies | T1110.001, T1078 |
-| SOC-FW-012 | Firewall or collector stops sending logs | T1685.001 |
+| SOC-FW-012 | Firewall or collector stops sending logs | T1685 |
 
 ## WAF & Web Application (`rules/waf-web-application.md`)
 
@@ -72,7 +72,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-WAF-009 | Automated scanning and probing | T1595.002, T1595.003 |
 | SOC-WAF-010 | API abuse (BOLA / broken object-level authorization) | T1005, T1190 |
 | SOC-WAF-011 | Sensitive file probing | T1083, T1005 |
-| SOC-WAF-012 | WAF rule disabled or switched to detection-only mode | T1562.004 |
+| SOC-WAF-012 | WAF rule disabled or switched to detection-only mode | T1686 |
 
 ## Microsoft Entra ID (`rules/entra-id.md`)
 
@@ -89,7 +89,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-ENTRA-009 | New application registration or service-principal credential added | T1136.003, T1098.001 |
 | SOC-ENTRA-010 | Privileged role assigned outside the normal process | T1098.003 |
 | SOC-ENTRA-011 | Guest user invited or guest sign-in anomalies | T1078.004 |
-| SOC-ENTRA-012 | Mailbox forwarding rule created | T1114.003, T1114.003, T1556.002 |
+| SOC-ENTRA-012 | Mailbox forwarding rule created | T1114.003 |
 | SOC-ENTRA-013 | Conditional Access policy changed or disabled | T1484 |
 | SOC-ENTRA-014 | Device-code authentication abused | T1078 |
 | SOC-ENTRA-015 | SSO ticket replay (same ticket, two sources) | T1550.003, T1078 |
@@ -103,10 +103,10 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-AZ-003 | Storage blob or container made public | T1530 |
 | SOC-AZ-004 | Disk snapshot created or exported | T1530 |
 | SOC-AZ-005 | Large or unusual virtual machine created (possible crypto mining) | T1496.001 |
-| SOC-AZ-006 | Network security group opened to the internet | T1562.008 |
+| SOC-AZ-006 | Network security group opened to the internet | T1686.001 |
 | SOC-AZ-007 | Run Command executed on a virtual machine | T1059.009 |
 | SOC-AZ-008 | Automation account or Logic App runbook changed | T1059.009 |
-| SOC-AZ-009 | Defender for Cloud protections disabled | T1562.007 |
+| SOC-AZ-009 | Defender for Cloud protections disabled | T1685 |
 | SOC-AZ-010 | Subscription or management-group changes | T1484 |
 | SOC-AZ-011 | Public IP address assigned to a resource | T1133 |
 | SOC-AZ-012 | Service principal sign-in from an unusual location | T1078.004 |
@@ -126,7 +126,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-AD-009 | AdminSDHolder / protected-group tampering | T1098 |
 | SOC-AD-010 | SID History injected (event 4765) | T1134.005 |
 | SOC-AD-011 | Password spray against the domain | T1110.003 |
-| SOC-AD-012 | NTLM relay indicators (unusual NTLM authentication) | T1557.002 |
+| SOC-AD-012 | NTLM relay indicators (unusual NTLM authentication) | T1557.001 |
 | SOC-AD-013 | Domain controller security log cleared | T1685.005 |
 | SOC-AD-014 | New domain controller promoted | T1207 |
 
@@ -201,7 +201,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-GSEC-005 | LSASS memory access | T1003.001 |
 | SOC-GSEC-006 | Shadow copy deletion | T1490 |
 | SOC-GSEC-007 | Audit log cleared | T1685.005 |
-| SOC-GSEC-008 | New member added to a privileged group | T1098, T1098.007 |
+| SOC-GSEC-008 | New member added to a privileged group | T1098.007 |
 | SOC-GSEC-009 | DNS tunnelling indicators | T1071.004, T1048.003 |
 | SOC-GSEC-010 | Beaconing to a rare external destination | T1071.001, T1571 |
 | SOC-GSEC-011 | Mailbox forwarding rule created | T1114.003 |
@@ -220,7 +220,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-QRADAR-005 | MFA fatigue (push-bombing) | T1621 |
 | SOC-QRADAR-006 | LSASS credential access | T1003.001 |
 | SOC-QRADAR-007 | Audit log cleared | T1685.005 |
-| SOC-QRADAR-008 | Privileged group membership added | T1098 |
+| SOC-QRADAR-008 | Privileged group membership added | T1098.007 |
 | SOC-QRADAR-009 | DNS tunnelling indicators | T1071.004 |
 | SOC-QRADAR-010 | Large outbound data transfer | T1048 |
 
@@ -235,7 +235,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-FORTI-005 | MFA fatigue (push bombing) | T1621 |
 | SOC-FORTI-006 | LSASS memory access | T1003.001 |
 | SOC-FORTI-007 | Audit log cleared | T1685.005 |
-| SOC-FORTI-008 | New member added to a privileged group | T1098 |
+| SOC-FORTI-008 | New member added to a privileged group | T1098.007 |
 | SOC-FORTI-009 | DNS tunnelling indicators | T1071.004 |
 | SOC-FORTI-010 | Large outbound data transfer | T1048 |
 
@@ -245,11 +245,11 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 |----|------|--------------|
 | SOC-WAZUH-001 | Brute-force logon that succeeded (U1) | T1110.001 |
 | SOC-WAZUH-002 | Shadow-copy deletion (U2) | T1490 |
-| SOC-WAZUH-003 | Outbound connection to a known-bad IP (U3) | T1071.001 |
+| SOC-WAZUH-003 | Outbound connection to a known-bad IP (U3) | T1071 |
 | SOC-WAZUH-004 | Password spraying across many accounts | T1110.003 |
 | SOC-WAZUH-005 | LSASS process access (credential dumping) | T1003.001 |
 | SOC-WAZUH-006 | Security audit log cleared | T1685.005 |
-| SOC-WAZUH-007 | Member added to a privileged group | T1098 |
+| SOC-WAZUH-007 | Member added to a privileged group | T1098.007 |
 | SOC-WAZUH-008 | DNS tunnelling indicators | T1071.004 |
 | SOC-WAZUH-009 | Large outbound data transfer (possible exfiltration) | T1048.003 |
 | SOC-WAZUH-010 | SSH authorized_keys modified (FIM showcase) | T1098.004 |

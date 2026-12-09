@@ -31,7 +31,7 @@
 - **Detects:** An internal host connecting to an IP address or domain on a threat-intelligence blocklist — a known command-and-control server, phishing host, or malware distribution point.
 - **Why it matters:** This is the strongest network signal there is: the host is already talking to infrastructure the security community has identified as malicious. It usually means an infection is active.
 - **Log source & key fields:** Firewall allow logs + DNS logs, enriched with a threat-intelligence feed. Key fields: `source_ip` (internal host), `destination_ip` / `destination_domain`, the feed's verdict and category.
-- **MITRE ATT&CK:** T1090.002 — Proxy: External Proxy; T1071.001 — Application Layer Protocol: Web Protocols.
+- **MITRE ATT&CK:** T1090.002 — Proxy: External Proxy; T1071 — Application Layer Protocol (refine to T1071.001 Web Protocols only when the flow evidence identifies the protocol; the dialect packs map this detection, U3, to T1071).
 - **False positives:** Blocklists occasionally flag shared hosting or content-delivery addresses. Check the feed's confidence and age, and confirm the destination isn't a shared service the business uses.
 
 ## 5. Large outbound data transfer (possible exfiltration)
@@ -55,7 +55,7 @@
 - **Detects:** A change to the firewall's rule set or policy — a rule added, removed, or modified, or the firewall's logging turned off.
 - **Why it matters:** Attackers who can change firewall rules can open a hole for themselves and close the logging that would record it. Even an innocent misconfiguration here can expose the whole network.
 - **Log source & key fields:** Firewall management/audit logs. Fields: the administrator account, the rule changed, the old and new values, the source of the change (console, API, automation).
-- **MITRE ATT&CK:** T1562.004 — Impair Defenses: Disable or Modify System Firewall.
+- **MITRE ATT&CK:** T1686 — Disable or Modify System Firewall.
 - **False positives:** Legitimate changes by network administrators during change windows. Require a change ticket; anything outside a window, or by an unusual account, is high severity.
 
 ## 8. Firewall administrator login from an unusual source
@@ -95,7 +95,7 @@
 - **Detects:** A log source going quiet — the firewall's event volume dropping to zero or far below its baseline.
 - **Why it matters:** A silent firewall is a blind SOC. Attackers disable logging before attacking; a crashed collector has the same effect. Either way, the SOC is flying blind and must know immediately.
 - **Log source & key fields:** The SIEM's own ingestion metrics: events per minute per source, compared against a rolling baseline. Alert when a source drops to zero for a defined period (e.g. 10 minutes) or falls below a threshold.
-- **MITRE ATT&CK:** T1685.001 — Impair Defenses: Disable Windows Event Logging (the behaviour — disabling logging — applies to any log source, not only Windows).
+- **MITRE ATT&CK:** T1685 — Disable or Modify Tools (the v20 Defense Impairment technique covering tampered logging agents and sensors; a source that stops sending logs has lost the telemetry this technique protects).
 - **False positives:** Planned maintenance and network outages. Correlate with the change calendar; anything unplanned is treated as an incident until proven otherwise.
 
 ## Implementing these rules

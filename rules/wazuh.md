@@ -81,7 +81,7 @@ Tuning: add a lower-threshold privileged-account variant (frequency 5, `targetUs
     <field name="win.eventdata.commandLine" type="pcre2">(?i)(vssadmin(\.exe)?\s+delete\s+shadows|wmic(\.exe)?\s+shadowcopy\s+delete|win32_shadowcopy.*delete|delete-shadowcopy)</field>
     <description>Shadow-copy deletion attempt: $(win.eventdata.commandLine)</description>
     <mitre><id>T1490</id></mitre>
-    <group>attack,defense_evasion,</group>
+    <group>attack,impact,ransomware,</group>
   </rule>
 
   <!-- Benign slice: approved backup tooling (adjust image/account to your estate) -->
@@ -100,7 +100,7 @@ Tuning: sibling rules for `bcdedit /set recoveryenabled no` and `wbadmin delete 
 - **Detects:** An allowed outbound firewall flow whose destination IP is on the threat-intel CDB list.
 - **Why it matters:** Something inside already talked to a known-bad address — C2, malware hosting, or scanning infrastructure (firewall pack Rule 4).
 - **Log source & key fields:** Firewall syslog decoded by the custom `fw-generic` decoder (below) into static `srcip`, `dstip`, `dstport`. CDB list `etc/lists/ti-bad-ips` with `address_match_key`.
-- **MITRE ATT&CK:** T1071.001 — Application Layer Protocol: Web Protocols (TA0011 Command and Control).
+- **MITRE ATT&CK:** T1071 — Application Layer Protocol (TA0011 Command and Control; refine to T1071.001 only when the feed identifies web protocols — a bare IP match does not). All four dialect packs map U3 to T1071.
 - **False positives:** Stale TI (reassigned addresses), CDN/shared-hosting entries, your own red-team ranges. Controls: whole-list rebuilds with expiry, provenance values, `not_match_key` allowlist.
 
 ```xml
@@ -133,7 +133,7 @@ Tuning: sibling rules for `bcdedit /set recoveryenabled no` and `wbadmin delete 
     <if_sid>100301</if_sid>
     <list field="dstip" lookup="address_match_key">etc/lists/ti-bad-ips</list>
     <description>Outbound connection to threat-intel listed IP $(dstip) from $(srcip)</description>
-    <mitre><id>T1071.001</id></mitre>
+    <mitre><id>T1071</id></mitre>
     <group>attack,threat_intel,</group>
   </rule>
 </group>
@@ -198,40 +198,62 @@ Tuning: granted-access masks vary by tool and Windows build — baseline the mas
 
 - **Detects:** The Windows Security event log being cleared (Event ID 1102).
 - **Why it matters:** Almost no legitimate reason exists; during an incident it is deliberate evidence destruction (Windows pack Rule 12). The 1102 event itself survives in forwarded copies — one more reason to forward in real time.
-- **Log source & key fields:** Windows Security EventChannel; `win.system.eventID`, `win.eventdata.subjectUserName`. Anchored on stock base rule **60000** (windows_eventchannel) so it survives per-event SID drift — check for an existing stock 1102 rule first (verify current).
-- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
+- **Log source & key fields:** Windows Security EventChannel; `win.system.eventID`, `win.eventdata.subjectUserName`. Stock rule **60117** already detects 1102 (level 9, under 60100), so the custom rule hangs *under* 60117 and raises it — anchoring on base rule 60000 instead would be shadowed by the stock Security-channel tree (60001 → 60100 → 60117 is evaluated first).
+- **MITRE ATT&CK:** T1685.005 — Disable or Modify Tools: Clear Windows Event Logs.
 - **False positives:** Rare admin troubleshooting. Treat every occurrence as high severity and confirm with the admin.
 
 ```xml
-<group name="local,defense_evasion,">
+<group name="local,defense_impairment,">
   <rule id="100221" level="12">
-    <if_sid>60000</if_sid>
-    <field name="win.system.eventID">^1102$</field>
+    <if_sid>60117</if_sid>
     <description>Windows Security audit log cleared by $(win.eventdata.subjectUserName)</description>
     <mitre><id>T1685.005</id></mitre>
-    <group>attack,defense_evasion,</group>
+    <group>attack,defense_impairment,</group>
+  </rule>
+
+  <!-- Companion: audit policy weakened (4719), stock parent 60112 -->
+  <rule id="100222" level="10">
+    <if_sid>60112</if_sid>
+    <description>Windows audit policy changed by $(win.eventdata.subjectUserName)</description>
+    <mitre><id>T1685.001</id></mitre>
+    <group>attack,defense_impairment,</group>
   </rule>
 </group>
 ```
 
-Tuning: pair with audit-policy-change detection (4719) — clearing after weakening policy is a two-step anti-forensics pattern. Linux equivalent: auditd `DAEMON_END`/service-stop rules (Linux pack Rule 12).
+Tuning: clearing (100221) after a policy weakening (100222) is a two-step anti-forensics pattern — correlate the pair in your case tool. Linux equivalent: auditd `DAEMON_END`/service-stop rules (Linux pack Rule 12).
 
 ## 7. Member added to a privileged group
 
 - **Detects:** An account being added to Administrators, Domain Admins or Enterprise Admins (Event IDs 4732/4728/4756).
 - **Why it matters:** Group addition is what makes a backdoor account dangerous; it converts a foothold into durable privilege (Windows pack Rule 10).
-- **Log source & key fields:** Windows Security EventChannel; `win.system.eventID`, `win.eventdata.targetUserName` (the group), `win.eventdata.memberName` (the added account — field spelling varies by Windows version, verify current), `win.eventdata.subjectUserName`.
-- **MITRE ATT&CK:** T1098 — Account Manipulation (T1136.001 if the account was also newly created).
+- **Log source & key fields:** Windows Security EventChannel; `win.system.eventID`, `win.eventdata.targetUserName` (the group), `win.eventdata.memberName` (the added account — field spelling varies by Windows version, verify current), `win.eventdata.subjectUserName`. Stock parents already split the three event IDs — **60141** (4728 global groups), **60144** (4732 local groups), **60151** (4756 universal groups), all under 60113 — so one custom child hangs under each; a single child of 60000 or 60113 would be shadowed by whichever stock child matches first.
+- **MITRE ATT&CK:** T1098.007 — Account Manipulation: Additional Local or Domain Groups (add T1136.001 in triage if the account was also newly created).
 - **False positives:** Legitimate onboarding and IT administration. Correlate with change tickets; alert hardest on additions by non-IT subjects or outside change windows.
 
 ```xml
 <group name="local,privilege,">
   <rule id="100231" level="12">
-    <if_sid>60000</if_sid>
-    <field name="win.system.eventID">^(4728|4732|4756)$</field>
-    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^(administrators|domain admins|enterprise admins)$</field>
+    <if_sid>60141</if_sid>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^(domain admins|enterprise admins|schema admins)$</field>
     <description>Member added to privileged group $(win.eventdata.targetUserName) by $(win.eventdata.subjectUserName)</description>
-    <mitre><id>T1098</id></mitre>
+    <mitre><id>T1098.007</id></mitre>
+    <group>attack,privilege_escalation,</group>
+  </rule>
+
+  <rule id="100232" level="12">
+    <if_sid>60144</if_sid>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^administrators$</field>
+    <description>Member added to privileged group $(win.eventdata.targetUserName) by $(win.eventdata.subjectUserName)</description>
+    <mitre><id>T1098.007</id></mitre>
+    <group>attack,privilege_escalation,</group>
+  </rule>
+
+  <rule id="100233" level="12">
+    <if_sid>60151</if_sid>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^(enterprise admins|schema admins)$</field>
+    <description>Member added to privileged group $(win.eventdata.targetUserName) by $(win.eventdata.subjectUserName)</description>
+    <mitre><id>T1098.007</id></mitre>
     <group>attack,privilege_escalation,</group>
   </rule>
 </group>

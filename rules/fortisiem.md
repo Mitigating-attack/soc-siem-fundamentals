@@ -101,7 +101,7 @@ A note on severity: single-event, high-confidence rules (5–8) are Critical/Hig
 - **Detects:** Windows Security audit log cleared (Event ID 1102) or audit policy changed to stop logging key categories (4719).
 - **Why it matters:** Clearing logs is an anti-forensics step attackers take to erase evidence; a cleared log on a server is rarely legitimate and often marks the boundary of what you can still reconstruct (Windows pack Rule 12).
 - **FortiSIEM fields & eventType:** `eventType` for Windows 1102 (and 4719 variant — verify current strings); `hostName`, `user` (who cleared it).
-- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
+- **MITRE ATT&CK:** T1685.005 — Disable or Modify Tools: Clear Windows Event Logs; T1685.001 — Disable or Modify Windows Event Log (the 4719 half).
 - **False positives:** Log-rotation tooling on poorly sized event logs, and administrators troubleshooting. Both are rare on servers; investigate every occurrence and fix log sizing so rotation never needs a clear.
 
 **Subpattern spec:**
@@ -115,7 +115,7 @@ A note on severity: single-event, high-confidence rules (5–8) are Critical/Hig
 - **Detects:** An account added to Domain Admins, Enterprise Admins, Schema Admins, local Administrators, or an equivalent privileged group/role (Windows 4728/4732/4756; Entra ID role assignment).
 - **Why it matters:** Privilege escalation through group membership is quiet and durable — one event grants the attacker administrative reach everywhere (Active Directory and Entra ID packs).
 - **FortiSIEM fields & eventType:** `eventType` for group-member-added (Windows 4728/4732/4756 as parsed — verify current) and IdP role-assignment equivalents; attributes: group name, added account (`user`/target account), actor account, `hostName`/domain controller.
-- **MITRE ATT&CK:** T1098 — Account Manipulation (T1098.007 for group membership in newer ATT&CK versions — verify current numbering).
+- **MITRE ATT&CK:** T1098.007 — Account Manipulation: Additional Local or Domain Groups.
 - **False positives:** Legitimate admin provisioning and break-glass account use. Require change tickets for privileged-group changes and alert on any change without one; temporary memberships should auto-expire.
 
 **Subpattern spec:**

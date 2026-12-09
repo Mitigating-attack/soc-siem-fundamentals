@@ -178,12 +178,12 @@ LAST 7 DAYS
 - **Detects:** Windows Security log cleared (1102), audit-policy change (4719), or Sysmon/service log tampering events; Linux equivalents (`auditd` stop, journal vacuum) where DSMs expose them.
 - **Why it matters:** Log clearing is anti-forensics performed *because* something worth hiding already happened; treat as high severity even standing alone, and hunt backwards from it.
 - **QRadar fields & QID category:** `username`, `destinationip`; audit/log-management categories (1102/4719-class QIDs — verify DSM mapping).
-- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
+- **MITRE ATT&CK:** T1685.005 — Disable or Modify Tools: Clear Windows Event Logs; T1685.001 — Disable or Modify Windows Event Log (the 4719 audit-policy-change half of this rule).
 - **False positives:** Legitimate log maintenance, log-rollover misconfigurations, image/sysprep processes. Guard with change-window hosts and named admin accounts.
 
 **CRE spec**
 
-- Rule `Defense Evasion: Audit Log Cleared` (event): QID/category = log-cleared OR audit-policy-change; guard: username ∉ `BB:FalsePositive: Log Admins` during approved windows (reference set with TTL for change windows).
+- Rule `Defense Impairment: Audit Log Cleared` (event): QID/category = log-cleared OR audit-policy-change; guard: username ∉ `BB:FalsePositive: Log Admins` during approved windows (reference set with TTL for change windows).
 - Response: offense indexed on **destination IP (host)**, severity high; dispatch a hunt task: AQL below over the host's prior 24h attached via SOAR.
 
 **AQL equivalent**
@@ -203,7 +203,7 @@ LAST 7 DAYS
 - **Detects:** A user added to a privileged group (Domain Admins, Enterprise Admins, local Administrators, sudoers-equivalents): Windows 4728/4732/4756-class events, IdP role-assignment events.
 - **Why it matters:** Privilege escalation via group membership is persistence and escalation in one action; every addition should be explainable by a change ticket.
 - **QRadar fields & QID category:** `username` (actor), custom property `TargetAccount`/`GroupName` where DSM exposes member/group fields (verify; otherwise extract via DSM Editor); account-management categories.
-- **MITRE ATT&CK:** T1098 — Account Manipulation (T1098.002 for domain-level additions where applicable).
+- **MITRE ATT&CK:** T1098.007 — Account Manipulation: Additional Local or Domain Groups.
 - **False positives:** Legitimate admin provisioning, IAM automation, helpdesk workflows. Guard with approved-actor building block and reconcile against change records in SOAR rather than suppressing outright.
 
 **CRE spec**

@@ -39,7 +39,7 @@
 - **Detects:** A process started from a known "living-off-the-land" binary — a legitimate Windows tool abused by attackers (e.g. `rundll32.exe`, `mshta.exe`, `regsvr32.exe`, `certutil.exe`, `wscript.exe`) with suspicious command-line arguments or unusual parent processes.
 - **Why it matters:** Attackers avoid dropping malware by abusing tools already on the system. The binary is legitimate, so only the *context* — parent process, command line, location — gives it away.
 - **Log source & key fields:** Windows Security log Event ID **4688** (process creation, needs command-line auditing enabled) or Sysmon Event ID **1** (better — always includes the full command line, parent image, and hashes). Key fields: `Image`, `CommandLine`, `ParentImage`, `User`.
-- **MITRE ATT&CK:** T1218 — Signed Binary Proxy Execution; T1059.001 — PowerShell.
+- **MITRE ATT&CK:** T1218 — System Binary Proxy Execution; T1059.001 — PowerShell.
 - **False positives:** IT tools and installers use the same binaries. The rule must look at the *arguments* (e.g. `rundll32` loading a DLL from a temp folder), not just the binary name.
 
 ## 6. PowerShell script-block logging
@@ -95,7 +95,7 @@
 - **Detects:** The Windows Security log being cleared — an attacker destroying evidence.
 - **Why it matters:** There is almost no legitimate reason to clear the Security log. When it happens during an incident, it is a deliberate attempt to hide what was done.
 - **Log source & key fields:** Windows Security log. Event ID **1102** (the audit log was cleared), fields `SubjectUserName`, `SubjectDomainName`. Note: the event itself is written *after* the clear — it is the first record in the freshly emptied log — so it survives in the forwarded copy if logs are shipped to the SIEM in real time; another reason to forward logs rather than read them locally.
-- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
+- **MITRE ATT&CK:** T1685.005 — Disable or Modify Tools: Clear Windows Event Logs.
 - **False positives:** Very few. Occasionally an administrator clearing logs during troubleshooting — treat any occurrence as high severity and confirm with the admin.
 
 ## 13. Audit policy changed
@@ -103,7 +103,7 @@
 - **Detects:** The audit policy being weakened — categories of auditing turned off, so future activity stops being recorded.
 - **Why it matters:** Attackers turn off auditing before doing the things they don't want recorded. A policy change is often the first step of a longer intrusion, and it blinds every rule that depends on those events.
 - **Log source & key fields:** Windows Security log. Event ID **4719** (system audit policy was changed), fields `SubjectUserName`, `Category`, `Subcategory`, `Changes`. Alert on any change that disables a subcategory.
-- **MITRE ATT&CK:** T1685.001 — Impair Defenses: Disable Windows Event Logging.
+- **MITRE ATT&CK:** T1685.001 — Disable or Modify Tools: Disable or Modify Windows Event Log.
 - **False positives:** Legitimate Group Policy changes by administrators. Require a change ticket or an approved change window; anything outside those is an alert.
 
 ## 14. New external device connected
@@ -119,7 +119,7 @@
 - **Detects:** Installation or execution of a remote-access/remote-support tool (TeamViewer, AnyDesk, ScreenConnect-style agents, portable variants) on a workstation or server where that tool is not part of the approved software inventory.
 - **Why it matters:** Attackers routinely install legitimate remote-access tools to keep persistent, hard-to-distinguish access — and flaws in these tools themselves get exploited (TeamViewer flaws have appeared in critical disclosures). An unapproved remote tool on a server is rarely innocent.
 - **Log source & key fields:** EDR/process logs and software-inventory logs. Fields: `process_name`, `file_path`, `user`, `host`, parent process, network connections to the vendor's relay infrastructure. Alert on first-seen remote-tool binaries, especially on servers and when launched by a non-IT user.
-- **MITRE ATT&CK:** T1219 — Remote Access Software.
+- **MITRE ATT&CK:** T1219 — Remote Access Tools.
 - **False positives:** IT support legitimately using approved tools. Maintain an approved-tool list with approved installer hashes and support accounts; alert on anything outside it, including portable copies in user folders.
 
 ## Implementing these rules

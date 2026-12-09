@@ -95,7 +95,8 @@
 - **Detects:** A rule being created that automatically forwards a user's email to an external address — the classic mailbox-persistence technique.
 - **Why it matters:** Forwarding rules survive password resets. An attacker who sets one up keeps reading the victim's email indefinitely, including password-reset messages for other services.
 - **Log source & key fields:** Entra audit logs / Exchange audit logs. Events: `New-InboxRule` with a forwarding action, with fields for the mailbox, the rule name, and the forwarding address. Alert on any forwarding to an external domain.
-- **MITRE ATT&CK:** T1114.003 — Email Collection: Email Forwarding Rule. (Verified against MITRE ATT&CK: T1114.003 is the forwarding-rule sub-technique; T1556.002 is Password Filter DLL, a different technique.)
+- **MITRE ATT&CK:** T1114.003 — Email Collection: Email Forwarding Rule.
+- **Mapping note:** T1114.003 is the forwarding-rule sub-technique; the similarly numbered T1556.002 (Password Filter DLL) is a different technique and is not mapped here.
 - **False positives:** Users legitimately forward mail to a personal address, and assistants forward to delegates. Allowlist known internal forwarding; any external forwarding deserves a check with the user.
 
 ## 13. Conditional Access policy changed or disabled

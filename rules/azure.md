@@ -47,7 +47,7 @@
 - **Detects:** A network security group (NSG) rule being changed to allow inbound traffic from anywhere (`0.0.0.0/0`) — especially to management ports (22, 3389) or databases.
 - **Why it matters:** An NSG is the cloud firewall. Opening it to the world exposes the resource directly to internet scanning, and it is often the first thing an attacker changes after gaining access.
 - **Log source & key fields:** Azure Activity Log. Operation `Microsoft.Network/networkSecurityGroups/write` (including security rule changes). Fields: the NSG name, the rule, the source prefix, the destination port, the actor.
-- **MITRE ATT&CK:** T1562.008 — Impair Defenses: Disable or Modify Cloud Firewall.
+- **MITRE ATT&CK:** T1686.001 — Disable or Modify System Firewall: Cloud Firewall.
 - **False positives:** Legitimate changes during deployments. Require a change ticket; alert on rules opening management ports, and on any rule with source `*` or `0.0.0.0/0`.
 
 ## 7. Run Command executed on a virtual machine
@@ -71,7 +71,7 @@
 - **Detects:** Microsoft Defender for Cloud being turned off for a subscription, a security policy being weakened, or an alert being suppressed.
 - **Why it matters:** Defender for Cloud is the cloud's own watchdog. Turning it off is the first thing an attacker does after gaining access, because it removes the alerts that would catch everything else.
 - **Log source & key fields:** Azure Activity Log + Defender for Cloud audit. Operations on security policies and Defender plan settings; alert suppression events. Fields: the subscription, the policy, the actor.
-- **MITRE ATT&CK:** T1562.007 — Impair Defenses: Disable or Modify Cloud Logs.
+- **MITRE ATT&CK:** T1685 — Disable or Modify Tools (turning off the cloud's own security tooling; the revoked Impair Defenses family covered this before ATT&CK v19).
 - **False positives:** Legitimate plan changes during cost reviews or migrations. Require a change ticket and a second approver for security-plan changes; anything else is high severity.
 
 ## 10. Subscription or management-group changes

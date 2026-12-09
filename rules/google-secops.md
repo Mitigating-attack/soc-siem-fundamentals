@@ -230,7 +230,7 @@ rule secops_shadow_copy_deletion {
 - **Detects:** Windows Security audit log cleared (Event ID 1102) or audit policy changed to stop logging key categories.
 - **Why it matters:** Clearing logs is an anti-forensics step attackers take to erase evidence; a cleared log on a server is rarely legitimate and often marks the boundary of what you can still reconstruct (Windows pack).
 - **UDM fields:** `metadata.event_type` for the audit-log event as your Windows parser maps it (commonly a `GENERIC_EVENT`/`SETTING_MODIFICATION` with the Windows event ID preserved in `metadata.product_event_type` or `additional.fields`). Match on the product event type `1102` and the host.
-- **MITRE ATT&CK:** T1685.005 — Indicator Removal: Clear Windows Event Logs.
+- **MITRE ATT&CK:** T1685.005 — Disable or Modify Tools: Clear Windows Event Logs.
 - **False positives:** Log-rotation tooling on poorly sized event logs, and administrators troubleshooting. Both are rare on servers; investigate every occurrence and fix log sizing so rotation never needs a clear.
 
 ```yara
@@ -258,7 +258,7 @@ rule secops_audit_log_cleared {
 - **Detects:** An account added to Domain Admins, Enterprise Admins, or an equivalent privileged group (Windows 4728/4732/4756, Entra ID role assignment).
 - **Why it matters:** Privilege escalation through group membership is quiet and durable — one event grants the attacker administrative reach everywhere (Active Directory and Entra ID packs).
 - **UDM fields:** `metadata.event_type = "GROUP_MODIFICATION"` (or your parser's mapping), `target.group.group_display_name`, `target.user.userid` (the added account), `principal.user.userid` (who made the change).
-- **MITRE ATT&CK:** T1098 — Account Manipulation (T1098.007 for group membership in newer ATT&CK versions — verify current numbering).
+- **MITRE ATT&CK:** T1098.007 — Account Manipulation: Additional Local or Domain Groups.
 - **False positives:** Legitimate admin provisioning and break-glass account use. Require change tickets for privileged-group changes and alert on any change without one; temporary memberships should auto-expire.
 
 ```yara
@@ -421,11 +421,42 @@ rule secops_large_outbound_transfer {
 
 ## 13. Threat-intelligence indicator match
 
-- **Detects:** A DNS query to a domain present in your ingested IOC context, via an entity-graph join. (For Google's own indicators, Applied Threat Intelligence curated detections do this matching for you — see the note under the rule.)
+- **Detects:** An outbound connection to an IP present in your ingested IOC context, via an entity-graph join — the same "TI IP match" the other three dialect packs implement as U3. A domain variant follows for the earlier, resolution-time signal. (For Google's own indicators, Applied Threat Intelligence curated detections do this matching for you — see the note under the rule.)
 - **Why it matters:** A TI match connects your telemetry to a known campaign. With long retention, the same rule retrohunts history when new indicators publish — answering "were we hit before we knew?" (see the implementation guide's TI section).
-- **UDM fields:** `security_result.category` / `security_result.threat_name` as populated by TI enrichment, plus the indicator fields themselves (`target.domain.name`, `target.ip`, `target.file.sha256`). Field paths for enrichment vary by tenant configuration — confirm yours in the rule editor's field picker.
-- **MITRE ATT&CK:** T1071 — Application Layer Protocol (command-and-control indicator contact); map the specific technique from the intelligence context where provided.
+- **UDM fields:** `target.ip` / `target.hostname` on the connection, joined to entity context (`graph.entity.ip`); `security_result.category` / `security_result.threat_name` where TI enrichment populates them. Field paths for enrichment vary by tenant configuration — confirm yours in the rule editor's field picker.
+- **MITRE ATT&CK:** T1071 — Application Layer Protocol (command-and-control indicator contact); refine to a sub-technique (T1071.001 Web Protocols, T1071.004 DNS) only when feed context identifies the protocol. All four dialect packs map U3 to T1071 for the same reason.
 - **False positives:** Stale indicators, re-registered domains, and shared cloud/CDN IPs. Filter by indicator confidence and type, expire old indicators, and treat a match as a priority lead to investigate — not automatic proof of compromise.
+
+```yara
+rule secops_ti_ip_contact {
+  meta:
+    author = "SOC & SIEM Fundamentals"
+    description = "Outbound connection to an IP present in ingested IOC context (entity-graph join)"
+    severity = "High"
+    mitre_attack_technique = "T1071"
+
+  events:
+    $conn.metadata.event_type = "NETWORK_CONNECTION"
+    $conn.target.ip = $ip
+    $conn.principal.hostname = $host
+    $ioc.graph.metadata.entity_type = "IP_ADDRESS"
+    $ioc.graph.metadata.source_type = "ENTITY_CONTEXT"
+    $ioc.graph.entity.ip = $ip
+
+  match:
+    $host, $ip over 1h
+
+  outcome:
+    $ioc_sources = array_distinct($ioc.graph.metadata.product_name)
+    $conn_count = count_distinct($conn.metadata.id)
+    $risk_score = max(80)
+
+  condition:
+    $conn and $ioc
+}
+```
+
+**Domain variant** — fires earlier, at resolution time, before any connection exists. Map it to T1071.004 only when the feed identifies DNS as the C2 channel; otherwise keep T1071:
 
 ```yara
 rule secops_ti_indicator_match {
@@ -433,7 +464,7 @@ rule secops_ti_indicator_match {
     author = "SOC & SIEM Fundamentals"
     description = "DNS query to a domain present in ingested IOC context (entity-graph join)"
     severity = "High"
-    mitre_attack_technique = "T1071.004"
+    mitre_attack_technique = "T1071"
 
   events:
     $dns.metadata.event_type = "NETWORK_DNS"
@@ -489,8 +520,8 @@ rule secops_user_risk_accumulation {
     $user over 24h
 
   outcome:
-    $logon_count = count($login.metadata.id)
-    $proc_count = count($proc.metadata.id)
+    $logon_count = count_distinct($login.metadata.id)
+    $proc_count = count_distinct($proc.metadata.id)
     $risk_score = max(40)
 
   condition:
@@ -502,5 +533,5 @@ rule secops_user_risk_accumulation {
 
 - **Retrohunt before you alert.** Every rule here should spend its first week as a retrohunt over 30–90 days. Read the matches, fix parser field paths, set exclusions with owners and expiry dates, and only then enable live alerting.
 - **Mind the match windows.** Windows that are too short miss slow attacks; too long drown you in coincidental joins. The windows above (10m–24h) are starting points matched to each behaviour's natural tempo.
-- **Risk scores are a system.** Rules 5–8 and 13 are near-certain signals (85–100). Rules 10 and 14 are contributors (40–60) designed to accumulate in entity risk alongside UEBA analytics. If everything scores 90, nothing does.
+- **Risk scores are a system.** Rules 5–8 are near-certain signals (85–100). Rules 1, 9 and 13 are high-confidence (80). Rules 10 and 14 are contributors (40–60) designed to accumulate in entity risk alongside UEBA analytics. If everything scores 90, nothing does.
 - **Parser reality check.** YARA-L matches UDM, and UDM is only as good as your parsers. Before debugging a rule that never fires, search the raw events and confirm the fields it tests are actually populated for that source.
