@@ -154,3 +154,13 @@ CBC's rule differs: IVs must be **unpredictable** (random), because chosen-plain
 - Nonce reuse in GCM/ChaCha is catastrophic (two-time pad; GCM also loses H to the forbidden attack) — 184 live servers proved it in 2016.
 - DES fell to arithmetic (56 h, 1998); modern failures are discipline failures: nonces, oracles, custody.
 - Review order: nonce uniqueness → tag verification → AAD → key custody → key length last.
+
+## Deep dive: padding, oracles, and constant-time implementation
+
+**In one line:** CBC's padding oracle and GCM's tag timing teach the same lesson — decryption must reveal exactly one bit (valid/invalid) through exactly one channel (uniform error, constant time), or attackers iterate that bit into plaintext.
+
+**PKCS#7 padding oracle, mechanically:** CBC decryption of the last block yields plaintext ending in padding bytes (value = padding length). An attacker who modifies the penultimate ciphertext block controls the last plaintext block byte-by-byte; each guess that produces valid padding (revealed by error type or timing) confirms one byte value. ~256 requests per byte recover the block; iterate backwards. POODLE exploited SSL 3.0's undefined padding bytes (only the last byte checked) making the oracle cleaner; Lucky Thirteen (CVE-2013-0169) exploited MAC-verification timing in TLS CBC. Defence in depth for legacy CBC: encrypt-then-MAC (verify MAC before padding check), constant-time padding validation, single generic error. AEAD deletes the padding surface entirely (GCM/ChaCha need no padding).
+
+**Constant-time rules:** tag/MAC comparisons use constant-time equality (never `==` on secrets); error paths for "bad padding", "bad tag", "bad length" return identical errors after identical work; no early-exit on first mismatched byte. Cache-timing: table-based software AES leaks key-dependent cache access (Bernstein 2005); AES-NI/ARM crypto instructions and ChaCha20's ARX design remove the table channel. SOC review cue: custom crypto code, early-return tag checks, and verbose decryption errors are findings even when algorithms are standard.
+
+**Worked oracle arithmetic:** POODLE recovers a 16-byte cookie block in ~16×256 ≈ 4,096 requests average — minutes of scripted traffic. Detection (§06): handshake/decryption error bursts per source against CBC endpoints. If your telemetry cannot count decryption failures per source, oracle probing is invisible — instrument it.

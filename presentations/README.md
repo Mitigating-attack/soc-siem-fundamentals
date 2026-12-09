@@ -21,8 +21,9 @@ Decks 00–07 each include a **Concepts, with examples** section — parsing, no
 | 08 | **Thales Foundations**: Crypto + HSM | SOC analysts, security engineers, interviewees | 24 | [PPTX](08-thales-foundations-crypto-hsm.pptx) | [PDF](08-thales-foundations-crypto-hsm.pdf) | ✅ Built |
 | 09 | **CipherTrust Manager in Practice**: Architecture, Use Cases, Implementation | Security engineers, SOC leads, interviewees | 31 | [PPTX](09-ciphertrust-manager-in-practice.pptx) | [PDF](09-ciphertrust-manager-in-practice.pdf) | ✅ Built |
 | 10 | **Passwords to Passkeys**: Authentication — Every Login Method, the Attack That Broke It, and What Replaced It | SOC analysts, security engineers, interviewees | 34 | [PPTX](10-types-of-authentication.pptx) | [PDF](10-types-of-authentication.pdf) | ✅ Built |
+| 11 | **DES to Post-Quantum**: Encryption — Every Mechanism, the Attack That Broke It, and What Replaced It | SOC analysts, security engineers, interviewees | 34 | [PPTX](11-encryption.pptx) | [PDF](11-encryption.pdf) | ✅ Built |
 
-Batches are reviewed against the guides before the next batch starts (DESIGN.md §5.1). Decks 00–07 ship as a **v1.2.0** release asset after final-PDF approval; the Thales decks (08–09) ship with **v1.3.0**; the Authentication deck (10) ships with a later release (vehicle to be confirmed at tagging). No release is tagged yet.
+Batches are reviewed against the guides before the next batch starts (DESIGN.md §5.1). Decks 00–07 ship as a **v1.2.0** release asset after final-PDF approval; the Thales decks (08–09) ship with **v1.3.0**; the Authentication (10) and Encryption (11) decks ship with later releases (vehicles to be confirmed at tagging). No release is tagged yet.
 
 ## How to use
 

@@ -75,6 +75,7 @@ Three specialist sections extend the core path; take them in any order once the 
 - **[SIEM Platforms](siem-platforms/README.md)** (Part 09) — Google SecOps (+SOAR), IBM QRadar, FortiSIEM and Wazuh on one comparable template, with the same three detections and one shared incident ("Night Shift") in every platform.
 - **[Thales: Key Management & HSMs](thales/README.md)** (Part 24) — cryptography foundations, HSMs, CipherTrust Manager + Luna, key lifecycle, and SIEM monitoring of key operations.
 - **[Authentication: From Passwords to Passkeys](authentication/README.md)** (Part 25) — passwords/OTP/biometrics, MFA + certificates, Kerberos + NTLM, SAML/OAuth/OIDC, and FIDO2 passkeys, organised as a weakness → attack → successor chain with a SOC playbook mapped to the AD and Entra ID rule packs. Read it alongside Phase 4's identity packs (Entra ID, Active Directory) — the playbook's detections are those packs' rules.
+- **[Encryption: DES to Post-Quantum](encryption/README.md)** (Part 26) — AES modes + ChaCha20, RSA/ECC + hybrid encryption, hashing/signatures/PKI, TLS 1.3 + key management, data protection everywhere and post-quantum ML-KEM/ML-DSA, organised as a weakness → attack → successor chain with a SOC playbook mapped to the network, WAF and ransomware rule packs. Read it alongside the Thales section — foundations there, depth here.
 
 ### Sigma conversions
 

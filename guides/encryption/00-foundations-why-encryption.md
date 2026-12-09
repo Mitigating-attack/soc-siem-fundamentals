@@ -147,3 +147,15 @@ Step by step:
 - Asymmetric introduces, symmetric works, hashes fingerprint, signatures prove. Protocols choreograph all four.
 - Randomness failures are silent and total: a 256-bit key from 15 bits of entropy is a 15-bit key.
 - Every mechanism in this section is a chain link: weakness → verified attack → successor → residual. Learn the residuals; they are your detection list.
+
+## Deep dive: threat models and security definitions
+
+**In one line:** "secure" means nothing without a threat model — who attacks, with what access, against which property — and modern cryptography states guarantees as games an attacker must win.
+
+**Attacker capabilities, weakest to strongest:** ciphertext-only (passive recording), known-plaintext (some plaintext/ciphertext pairs — headers, known files), chosen-plaintext (attacker gets encryptions of chosen messages — the ECB/BEAST setting), chosen-ciphertext (attacker gets decryptions of chosen ciphertexts — the padding-oracle/Bleichenbacher setting). A scheme secure against chosen-ciphertext attack (IND-CCA2) resists all weaker models; AEAD + OAEP + TLS 1.3 target exactly this bar. When reviewing a design, ask which model it claims: "secure against eavesdropping" (ciphertext-only) is a much weaker promise than production systems need.
+
+**Kerckhoffs in practice — algorithm agility vs secrecy:** publishing algorithms enables public cryptanalysis (AES survived 25+ years of it), standard test vectors, and interoperable libraries. The one legitimate secret besides keys is *configuration* (which keys, which tenants), never the construction. Any proposal whose security argument includes "attackers won't know we do X" fails review on sight.
+
+**Worked threat-model — Meridian Pay settlement file:** assets (file contents, signing key), adversaries (network MITM: chosen-ciphertext via error probing; malicious insider with DB read: ciphertext-only + metadata; quantum recorder: future Shor). Controls map: AEAD+OAEP (CCA resistance), envelope KMS (insider sees wrapped DEKs only), hybrid ML-KEM for the transport leg (recorder). Residuals accepted and detected: endpoint compromise (EDR), KMS-plane abuse (audit paging). Writing this table before choosing algorithms is the difference between cryptography and decoration.
+
+**Entropy accounting:** security bits = min(key bits, entropy bits, algorithm strength). A 256-bit key from a 40-bit-entropy passphrase KDF without stretching is a 40-bit key. Password-derived encryption must therefore use Argon2id stretching (guide 03 §3) *and* accept that human passwords cap strength — prefer generated keys in KMS for data protection, passwords only for unlock factors combined with TPM/HSM sealing.

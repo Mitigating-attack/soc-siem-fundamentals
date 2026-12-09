@@ -29,7 +29,7 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 
 ## The guides
 
-Part numbering: 01–08 core guides, 09 SIEM Platforms, 10–19 rule packs, 20–23 platform-implementation (dialect) packs, 24 Thales, 25 Authentication.
+Part numbering: 01–08 core guides, 09 SIEM Platforms, 10–19 rule packs, 20–23 platform-implementation (dialect) packs, 24 Thales, 25 Authentication, 26 Encryption.
 
 | # | Guide | What it covers |
 |---|-------|----------------|
@@ -44,6 +44,7 @@ Part numbering: 01–08 core guides, 09 SIEM Platforms, 10–19 rule packs, 20�
 | 09 | [SIEM Platforms](guides/siem-platforms/README.md) | Implementation guides for Google SecOps (+SOAR), IBM QRadar, FortiSIEM and Wazuh on one comparable template — architecture, integration, parsing, detection languages with worked examples, TI, UEBA, hunting, SOAR, roadmaps and migration. |
 | 24 | [Thales: Key Management & HSMs](guides/thales/README.md) | Fundamentals-first course on cryptography, HSMs and Thales CipherTrust Manager + Luna: key lifecycle, KMIP/PKCS#11, ten use cases (TDE, TLS, code signing, PKI, BYOK/HYOK, secrets, payments, backups, and an end-to-end banking integration), implementation with SIEM monitoring and three worked detections, troubleshooting and interview prep. |
 | 25 | [Authentication: From Passwords to Passkeys](guides/authentication/README.md) | Every authentication mechanism traditional → modern: passwords/OTP/biometrics, MFA + certificates, Kerberos + NTLM (AD events 4768/4769/4771/4776), SAML/OAuth/OIDC, FIDO2 passkeys and Zero Trust identity — organised as a weakness → attack → successor chain with verified incidents (LinkedIn 2012, Uber 2022, SolarWinds Golden SAML) and a SOC playbook mapped to the AD/Entra rule packs. |
+| 26 | [Encryption: DES to Post-Quantum](guides/encryption/README.md) | Every encryption mechanism traditional → modern: AES modes (ECB/CBC/GCM) + ChaCha20, RSA/ECC + hybrid encryption, hashing/signatures/PKI, TLS 1.3 + key management (envelope/KMS/HSM), data protection at rest/in transit/in use, post-quantum ML-KEM/ML-DSA — organised as a weakness → attack → successor chain with verified incidents (Deep Crack 1998, POODLE, ROBOT, Flame, SHAttered) and a SOC playbook mapped to the network/WAF/ransomware rule packs. |
 
 ## The rule packs — 137 explained detections + platform implementations
 
@@ -74,7 +75,7 @@ New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): 
 
 ## Companion material
 
-- **Presentations** ([`presentations/`](presentations/README.md)): slide decks (PPTX + PDF, speaker notes sourced to the guides) teaching the SIEM Platforms, Thales, and Authentication sections — Decks 00–10 are built and in the repo for preview. Decks 00–07 will ship as the v1.2.0 release, the Thales decks (08–09) with v1.3.0, and the Authentication deck (10) with a later release, each after final-PDF approval.
+- **Presentations** ([`presentations/`](presentations/README.md)): slide decks (PPTX + PDF, speaker notes sourced to the guides) teaching the SIEM Platforms, Thales, Authentication, and Encryption sections — Decks 00–11 are built and in the repo for preview. Decks 00–07 will ship as the v1.2.0 release, the Thales decks (08–09) with v1.3.0, and the Authentication (10) and Encryption (11) decks with later releases, each after final-PDF approval.
 - **SOC Interview Playbook** (sister repo): 100 interview Q&A built on these fundamentals.
 - **@redteamrevolution** (Instagram / YouTube / Facebook): a daily SOC series and Daily Threat Brief that teach from this material.
 

@@ -124,3 +124,13 @@ Sender                                          Recipient
 - Hybrid = KEM + DEM: asymmetric establishes a fresh symmetric key; AEAD encrypts the data. Fresh DEK per object, AAD binds context.
 - Forward secrecy (ephemeral ECDHE) makes recordings worthless after key theft; TLS 1.3 mandates it.
 - Deterministic nonces where possible (Ed25519, RFC 6979), CSPRNG where necessary — randomness discipline is an asymmetric-crypto control too.
+
+## Deep dive: Diffie–Hellman, HPKE, and key-compromise impersonation
+
+**In one line:** Diffie–Hellman agreement is the engine under TLS/VPN/messaging key exchange — its security depends on group choice, public-value validation, and authenticating the exchange, or MITM and small-subgroup attacks follow.
+
+**Finite-field DH vs ECDH:** classic DH (modular exponentiation) needs 2048+ bit groups and strict validation (safe primes, subgroup checks); Logjam (CVE-2015-4000) downgraded TLS to 512-bit export DH and precomputed against shared 1024-bit primes. ECDH (X25519/P-256) gives equal strength at small sizes; X25519 additionally accepts any 32-byte public value safely (cofactor handling by design), removing a validation footgun class. TLS 1.3 allows only named groups (no custom DH parameters) — another deleted legacy option.
+
+**Authentication is not optional:** unauthenticated DH agrees a secret with *whoever is on the wire*. TLS authenticates via CertificateVerify signature over the transcript; WireGuard via static-key Noise handshake; Signal via identity keys + safety numbers/key transparency. Key-compromise impersonation (KCI) resistance asks: if Alice's long-term key leaks, can the attacker impersonate *Bob to Alice*? Well-designed AKE protocols (TLS 1.3, Noise) resist KCI; naive signed-DH variants may not. Review cue: any "DH + sign the public key" homebrew must prove transcript binding and KCI resistance — or use HPKE/TLS instead.
+
+**HPKE (RFC 9180)** standardises hybrid public-key encryption for applications: KEM (DHKEM-X25519 or PQ hybrids) + KDF (HKDF) + AEAD (AES-GCM/ChaCha20-Poly1305) with context binding (`info`, AAD). It is the correct default for "encrypt to this public key" application needs (sealed configs, encrypted notifications, Oblivious HTTP) — replacing hand-rolled RSA-wrap+AES constructions and their oracle histories.
