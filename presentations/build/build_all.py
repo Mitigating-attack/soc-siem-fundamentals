@@ -25,7 +25,11 @@ DECKS = {
     "05": ("deck_05", "05-wazuh", "Wazuh: The Free SIEM You Can Test at Home"),
     "06": ("deck_06", "06-detection-engineering", "The Detection Is the Idea: One Rule, Five Dialects"),
     "07": ("deck_07", "07-soc-career-interview-prep", "From Repo to Offer: SOC Career & Interview Prep"),
+    "08": ("deck_08", "08-thales-foundations-crypto-hsm", "Thales Foundations: Crypto + HSM"),
+    "09": ("deck_09", "09-ciphertrust-manager-in-practice", "CipherTrust Manager in Practice"),
 }
+
+SUBJECTS = {"08": "Key Management & HSM", "09": "Key Management & HSM"}
 
 
 def build_one(num):
@@ -37,10 +41,10 @@ def build_one(num):
     cp = prs.core_properties
     cp.author = "SOC & SIEM Fundamentals"
     cp.title = title
-    cp.subject = "SIEM Platforms"
+    cp.subject = SUBJECTS.get(num, "SIEM Platforms")
     count = mod.build(prs)
     # checks
-    TARGETS = {"00": 20, "01": 28, "02": 24, "03": 28, "04": 27, "05": 28, "06": 23, "07": 20}
+    TARGETS = {"00": 27, "01": 34, "02": 30, "03": 34, "04": 33, "05": 35, "06": 30, "07": 27, "08": 24, "09": 31}
     assert count == TARGETS[num], f"slide count {count} != target {TARGETS[num]}"
     for i, slide in enumerate(prs.slides, 1):
         notes = slide.notes_slide.notes_text_frame.text
