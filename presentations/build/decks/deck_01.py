@@ -13,7 +13,7 @@ import theme as T
 import extract as X
 
 SHORT = "01 · Google SecOps"
-TOTAL = 28
+TOTAL = 34
 G = "guides/siem-platforms/google-secops.md"
 COMMON = "guides/siem-platforms/00-common-concepts.md"
 
@@ -190,13 +190,112 @@ def build(prs):
             col_widths=[1.1, 2.0, 2.0, 2.2], font=14,
             alt="UDM noun roles with logon and process-launch examples")
 
-    # 12 — Divider Part 3
+    # 12–17 — Concepts, with examples (expansion)
+    s = T.content_slide(prs, "Concepts: from raw log to UDM event", SHORT, nxt(), TOTAL,
+        "Before the rule language, fix the pipeline in plain words. Collect: forwarders, feeds and APIs deliver raw logs, and ingestion stores them as received. Parse: a CBN filter pipeline cuts each raw log into fields. UDM: the fields are mapped into one normalized event — metadata, nouns such as principal and target, and a security result verdict. Enrich: asset and identity context, GeoIP and threat-intelligence matches are attached on top. Rule: YARA-L predicates run over the UDM stream, never over raw text. Why it matters: one rule per behaviour instead of one per vendor, and joins across identity, endpoint and network become possible because the fields mean the same thing everywhere.",
+        f"{G} §4.1 + §4.4")
+    T.flow(s, ["Collect", "Parse (CBN)", "UDM event", "Enrich", "Rule (YARA-L)"],
+           y=T.CONTENT_Y + 0.35, active=2, alt="From raw log to UDM event to rule")
+    T.bullets(s, [
+        ("Collect — ", "Bindplane agent on SRV-BACKUP01 reads the Security channel → forwarder → tenant; the raw 4625 is stored as received."),
+        ("Parse (CBN) — ", "a filter pipeline cuts raw text into fields: this is the account, that is the source address."),
+        ("UDM event — ", "every log becomes the same shape: what kind of event (metadata), who did it (principal), to what (target), what happened (security_result)."),
+        ("Enrich — ", "asset/identity context, GeoIP and TI matches attached on top of UDM."),
+        ("Rule — ", "YARA-L predicates run over UDM, never over raw text — the 4625 below is the worked example."),
+    ], y=T.CONTENT_Y + 2.2, size=17.5, gap=6)
+    T._text(s, T.MARGIN, T.CONTENT_Y + 4.85, T.CONTENT_W, 0.5,
+            "Why it matters: one rule per behaviour, not one per vendor — fields mean the same thing everywhere.",
+            size=17.5, color=T.MUTED)
+
+    _, wrows = X.md_table(G, "4.3 Mapping", 0)
+    wmap = {clean(r[0]): (clean(r[1]), clean(r[2])) for r in wrows}
+    s = T.content_slide(prs, "UDM walkthrough: the 4625 event", SHORT, nxt(), TOTAL,
+        "Walk the Night Shift 4625 through the mapping table. TargetUserName, the account being authenticated, becomes target dot user dot userid with value svc-backup. The source address becomes principal dot ip, 203.0.113.9 — principal is the actor. EventID becomes metadata dot product_event_type, and it is a string, so compare the quoted 4625, not the number. The failure result becomes security result action BLOCK, though some parsers use FAIL, so check yours. The host is target dot hostname for a logon to a host: SRV-BACKUP01. Above all of it, metadata dot event_type is USER_LOGIN. Why it matters: put the account in the wrong noun and every rule that joins on it silently misses.",
+        f"{G} §4.1 + §4.3")
+    T.table(s, ["Raw / generic field", "Value in this event", "UDM field", "Note"],
+            [["(event kind)", "failed logon", "metadata.event_type = \"USER_LOGIN\"", "specific type, not GENERIC_EVENT"],
+             ["TargetUserName", "svc-backup", wmap["TargetUserName (logons)"][0], wmap["TargetUserName (logons)"][1]],
+             ["source_ip (IpAddress)", "203.0.113.9", wmap["source_ip"][0], "the actor's address"],
+             ["EventID", "4625", wmap["EventID"][0], wmap["EventID"][1]],
+             ["action / result", "failure", wmap["action/result"][0] + " = \"BLOCK\"", "some parsers use FAIL — check yours"],
+             ["hostname", "SRV-BACKUP01", "target.hostname", "logons to a host → target"]],
+            col_widths=[1.5, 1.3, 2.2, 2.0], font=13.5, header_font=14.5, row_h=0.6,
+            alt="The 4625 event mapped field by field into UDM")
+    T._text(s, T.MARGIN, T.CONTENT_Y + 4.35, T.CONTENT_W, 0.9,
+            "Why it matters: the account in the wrong noun, or \"4625\" compared as a number, and rules silently stop matching.",
+            size=18, line_spacing=1.2)
+
+    _, trows2 = X.md_table(G, "4.4 Parsers", 0)
+    s = T.content_slide(prs, "Normalization via CBN parsers", SHORT, nxt(), TOTAL,
+        "Parsers are written in CBN, Configuration-Based Normalization: a Logstash-style filter pipeline — grok, json, kv, xml, csv, date, mutate, conditionals — that builds a UDM event and merges it into the output. Three tiers. The default parser is Google-maintained and always the starting point. A parser extension is a small add-on that fills or overrides specific fields while keeping Google's updates. A custom parser replaces everything, and you stop receiving Google's fixes. Rule of thumb: extension first, custom last. Test parsers like code: collect 20 to 50 raw samples per log type, write expected UDM values for rule-critical fields, validate in the parser editor, stage against live traffic, and re-run samples after every vendor upgrade.",
+        f"{G} §4.4")
+    T._text(s, T.MARGIN, T.CONTENT_Y + 0.05, T.CONTENT_W, 0.75,
+            "CBN = a filter pipeline (grok · json · kv · xml · csv · date · mutate) that builds a UDM event and merges it into the output. Parsing before normalization: cut fields faithfully, then map semantics.",
+            size=17.5, line_spacing=1.2)
+    T.table(s, ["Tier", "What it is", "When to use it", "Ownership cost"],
+            [[clean(c) for c in r] for r in trows2],
+            col_widths=[1.3, 2.4, 2.2, 1.6], y=T.CONTENT_Y + 0.95, font=14, header_font=14.5, row_h=0.68,
+            alt="Three CBN parser tiers")
+    T._text(s, T.MARGIN, T.CONTENT_Y + 3.55, T.CONTENT_W, 1.6,
+            "Parser testing workflow — treat parsers like code:\n1. Collect 20–50 raw samples per log type (success/failure, empty fields, odd timestamps)   2. Write expected UDM values for rule-critical fields   3. Validate in the parser editor (specific event_type, right nouns)   4. Stage against live traffic; compare field population   5. Re-run samples after every vendor upgrade.\nWhy it matters: extension first, custom last — a custom parser stops receiving Google's fixes.",
+            size=16, line_spacing=1.25)
+
+    u1full = X.first_code(G, "5.6 Worked example U1")
+    _lines = u1full.strip("\n").split("\n")
+    _ev = _lines.index("  events:")
+    _oc = _lines.index("  outcome:")
+    u1a = "\n".join([_lines[0], "  meta: … (author, severity, T1110.001 — see guide §5.6)"] + _lines[_ev:_oc]).rstrip()
+    assert len(u1a.split("\n")) <= 18, u1a
+    s = T.content_slide(prs, "YARA-L anatomy: U1 line by line (1/2)", SHORT, nxt(), TOTAL,
+        "Read U1 top to bottom. Two event variables, fail and ok, are both USER_LOGIN events split by security result action: BLOCK for failures, ALLOW for the success. The placeholder user joins them on target dot user dot userid, the account being authenticated — both events must name the same account. The timestamp predicate forces the success to come after the failures; without it, a success before the burst would still match. Match groups the placeholder over ten minutes, so all of this is evaluated per user per window. That join is correlation in miniature: two separate events become one story about one account. Note the key: SecOps groups on the user alone, so guessing from many addresses still counts, while the other dialects also key on the source. Meta carries the ATT&CK technique IDs, T1110.001 here, that tooling reads for coverage — an ID is a claim, not proof of coverage.",
+        f"{G} §5.1 + §5.6", purpose="events + match: two variables, one placeholder join")
+    T.code_panel(s, "YARA-L 2.0 · google-secops.md §5.6 (events + match)", u1a,
+                 T.MARGIN, T.CONTENT_Y + 0.05, 7.6, 4.95, size=12)
+    T.bullets(s, [
+        ("$fail / $ok — ", "two event variables, both USER_LOGIN, split by security_result.action (BLOCK vs ALLOW)."),
+        ("$user placeholder — ", "joins both events on target.user.userid: same account, or no match."),
+        ("Timestamp predicate — ", "success must come after the failures, not just inside the window."),
+        ("match $user over 10m — ", "everything is grouped per user per 10-minute window."),
+        ("Keyed on user only — ", "failures from many IPs still count; $source_ips shows one source or many. Other dialects key on user + source."),
+    ], x=T.MARGIN + 8.0, y=T.CONTENT_Y + 0.2, w=4.1, size=14.5, gap=6)
+
+    _cond = _lines.index("  condition:")
+    u1b = "\n".join(_lines[_oc:]).rstrip()
+    s = T.content_slide(prs, "YARA-L anatomy: U1 line by line (2/2)", SHORT, nxt(), TOTAL,
+        "Outcome computes what the detection carries. With a match section, outcomes must be aggregations, so the constant risk score is wrapped as max of 80. The failed count uses count_distinct on the event ID, because a plain count in a multi-event join can inflate when joins multiply rows. Source IPs are collected with array_distinct so the analyst sees where the failures came from. The condition then requires both event variables and at least ten distinct failures. Tuning follows the section 5.5 order — tighten logic, reference-list exclusion, threshold, labels — with the jump-host knob not $fail.principal.ip in cidr %soc_jump_hosts; precision under thirty percent for two months means rework. Sample in: twelve 4625 events for svc-backup from 203.0.113.9 in four minutes, then one 4624. Out: one detection, failed count twelve, risk eighty — the high-confidence band, so it alerts directly.",
+        f"{G} §5.1 + §5.3 + §5.6", purpose="outcome + condition: aggregate, count distinctly, threshold")
+    T.code_panel(s, "YARA-L 2.0 · google-secops.md §5.6 (outcome + condition)", u1b,
+                 T.MARGIN, T.CONTENT_Y + 0.05, 7.6, 2.6, size=12.5)
+    T.bullets(s, [
+        ("count_distinct — ", "count each failure once — the join can list one failure several times."),
+        ("$risk_score = max(80) — ", "once grouped, every output is a group total — even a fixed 80. 80 = high-confidence band."),
+        ("condition — ", "both $fail and $ok AND ≥10 distinct failures. 9 + success → none; 12, no success → none."),
+    ], x=T.MARGIN + 8.0, y=T.CONTENT_Y + 0.15, w=4.1, size=15, gap=6)
+    T.card_grid(s, [
+        ("Sample in", "12× Windows 4625 for svc-backup from 203.0.113.9 in 4 minutes, then one 4624."),
+        ("Expected out", "One detection · $failed_count = 12 · $source_ips = [203.0.113.9] · risk 80."),
+        ("Why 80 matters", "Risk bands: 80–100 alerts directly; 10–40 contributors never page alone (§5.3). Tuning (§5.5): tighten → exclusion → threshold → labels."),
+    ], cols=3, y=T.CONTENT_Y + 2.95, h=2.0)
+
+    s = T.content_slide(prs, "Entity graph, risk scoring, retrohunt", SHORT, nxt(), TOTAL,
+        "Three concepts turn single detections into a system. The entity graph holds context records — indicators, assets, identities — that rules can join against: in U3, a DNS event joins a DOMAIN_NAME entity on the domain placeholder, so the rule matches context, not just events. Risk scoring aggregates weak signals instead of paging on each: contributors score 10 to 40 and never alert alone, 50 to 70 is suspicious, alerting only with corroboration or on a critical asset, 80 to 100 is high confidence; U1's 80 alerts directly, and if everything scores 90, nothing does. Retrohunt runs a saved rule over history with identical semantics, and its results are detections, not alerts, so nobody gets paged: a new IOC set is hunted over the campaign period plus or minus 30 days, a new rule over 30 to 90 days for precision. After a parser fix, retrohunt the broken period — but retrohunt searches stored UDM, so events stored with bad fields need re-normalising first; verify current behaviour.",
+        f"{G} §5.3 + §5.8 + §9")
+    T.card_grid(s, [
+        ("Entity graph",
+         "U3: a NETWORK_DNS event joins a DOMAIN_NAME entity ($ioc.graph…) on the $domain placeholder, grouped by host + domain over 1h.\n\nWhy it matters: the rule fires on event + known-bad context together — a match is a priority lead, not a verdict."),
+        ("Risk scoring",
+         "Bands: 10–40 contributor (never alerts alone) · 50–70 suspicious (alerts only with corroboration or on a critical asset) · 80–100 high confidence (alerts directly). U1 scores 80.\n\nWhy it matters: contributors build entity risk instead of paging; if everything scores 90, nothing does."),
+        ("Retrohunt",
+         "A saved rule re-runs over history; results are detections, not alerts. New IOC → campaign period ±30 days. New rule → 30–90 days for precision.\n\nWhy it matters: after a parser fix, retrohunt the broken period — but it searches stored UDM; mis-parsed events need re-normalising first (verify current)."),
+    ], cols=3, h=4.6)
+
+    # 18 — Divider Part 3
     divider(prs, nxt, 3, "Part 3 — Detection",
             "What you will learn: YARA-L anatomy, then U1, U2 and U3 exactly as the guide writes them.",
             "Part three is detection. First the anatomy of a YARA-L rule and its five shapes. Then the three shared detections: U1, brute force followed by success; U2, shadow-copy deletion; and U3, a threat-intelligence indicator match. Code on these slides is extracted from the guide at build time, with whole blocks elided only where a line says so. Technique IDs follow the repo's ATT&CK v20 pin.",
             f"{G} §5")
 
-    # 13 — Anatomy
+    # 19 — Anatomy
     anatomy = X.first_code(G, "5.1 Anatomy")
     s = T.content_slide(prs, "YARA-L anatomy and rule shapes", SHORT, nxt(), TOTAL,
         "A YARA-L rule has six blocks. Meta documents the rule, including the ATT&CK technique IDs tooling reads for coverage — this repo pins ATT&CK v20, because IDs move between releases. Events hold predicates over UDM records, joined by placeholders. Match groups placeholders over a time window, historically capped near forty-eight hours. Outcome computes per-detection variables, which must be aggregations when a match section exists. Condition states what must hold. Five shapes cover the work: single-event, multi-event, aggregation, entity-joined, and composite rules over prior detections.",
@@ -215,7 +314,7 @@ def build(prs):
             "Placeholders join events ($user, $src_ip) · count_distinct avoids join-inflated counts · $risk_score feeds entity risk. ATT&CK pin: v20.",
             size=17, color=T.MUTED, line_spacing=1.2)
 
-    # 14 — U1 code
+    # 20 — U1 code
     u1 = elide_blocks(X.first_code(G, "5.6 Worked example U1"), "5.6")
     _u1 = [ln for ln in u1.split("\n") if "event_timestamp" not in ln]
     _u1.insert(9, "    // timestamp predicate: success after failures (see guide §5.6)")
@@ -234,7 +333,7 @@ def build(prs):
     ], x=T.MARGIN + 8.0, y=T.CONTENT_Y + 0.2, w=4.1, size=16, gap=8)
     chip(s, "syntax-reviewed")
 
-    # 15 — U1 io
+    # 21 — U1 io
     s = T.content_slide(prs, "U1: sample in, expected out", SHORT, nxt(), TOTAL,
         "The guide's sample input is twelve Windows 4625 events for svc-backup from 203.0.113.9 in four minutes, then one 4624 success. Expected output is one detection with a failed count of twelve and risk eighty. False positives come from stale saved credentials retrying on a second device, and expired service-account passwords. Tuning knobs: raise the threshold from ten to twenty for noisy estates, widen the window from ten to thirty minutes for slow guessing, and exclude jump hosts with a reference list. A spray variant joins on principal IP instead of user.",
         f"{G} §5.6")
@@ -246,7 +345,7 @@ def build(prs):
     ], cols=4, h=3.4)
     chip(s, "syntax-reviewed")
 
-    # 16 — U2 code
+    # 22 — U2 code
     u2 = elide_blocks(X.first_code(G, "5.7 Worked example U2"), "5.7", dedent=2)
     u2 = u2.replace("condition:\n$e", "condition: $e").replace("condition:\n  $e", "condition: $e")
     assert len(u2.split("\n")) <= 18, u2
@@ -257,7 +356,7 @@ def build(prs):
                  T.MARGIN, T.CONTENT_Y + 0.05, T.CONTENT_W, 4.95, size=11.5)
     chip(s, "syntax-reviewed")
 
-    # 17 — U3 code
+    # 23 — U3 code
     u3 = elide_blocks(X.first_code(G, "5.8 Worked example U3"), "5.8")
     assert len(u3.split("\n")) <= 18, u3
     s = T.content_slide(prs, "U3: TI domain match (T1071.004)", SHORT, nxt(), TOTAL,
@@ -272,13 +371,13 @@ def build(prs):
     ], x=T.MARGIN + 8.0, y=T.CONTENT_Y + 0.2, w=4.1, size=16, gap=8)
     chip(s, "syntax-reviewed")
 
-    # 18 — Divider Part 4
+    # 24 — Divider Part 4
     divider(prs, nxt, 4, "Part 4 — Operations",
             "What you will learn: cases, threat intelligence, UEBA, hunting and where SOAR begins.",
             "Part four is operations: what happens after a detection fires. We will follow detections into cases, look at Google Threat Intelligence and Applied Threat Intelligence, set honest limits for UEBA, and run three starter hunts plus retrohunt triggers. The part closes with a pointer to the SOAR deck, because cases and playbooks deserve their own treatment. The thread throughout: dispositions and closure reasons are data, and they feed tuning.",
             f"{G} §6–§11")
 
-    # 19 — Correlation & cases
+    # 25 — Correlation & cases
     s = T.content_slide(prs, "Correlation: detection → alert → case", SHORT, nxt(), TOTAL,
         "Correlation is the machinery from part three: placeholders join events, match windows group them, outcomes score them. Detections then flow into the SOAR case pipeline, where alerts group into cases by entity and time proximity. Grouping rules are configurable, and both failure directions hurt: too aggressive merges distinct incidents, too loose floods analysts. Each detection carries severity, risk contribution, outcome fields and its contributing events, so triage starts with evidence attached. Record every disposition — true positive, benign true positive, false positive — because dispositions are the raw material for rule precision and the tuning queue.",
         f"{G} §6")
@@ -290,7 +389,7 @@ def build(prs):
         ("Many detections never alert: ", "contributors feed entity risk instead (§5.3)."),
     ], y=T.CONTENT_Y + 3.1, size=19)
 
-    # 20 — TI + UEBA
+    # 26 — TI + UEBA
     s = T.content_slide(prs, "Threat intelligence and UEBA, honestly", SHORT, nxt(), TOTAL,
         "Google Threat Intelligence combines Mandiant analyst-curated indicators with VirusTotal verdicts and relationship data; entitlement depends on package. Applied Threat Intelligence is Google-managed curated matching against the Mandiant corpus, including retroactive matching when new indicators publish. Your own IOCs run a five-stage lifecycle: ingest, match, alert, retrohunt, retire. UEBA builds per-entity baselines and aggregates risk-score contributions into entity risk. The honest summary: YARA-L supplies what, UEBA supplies weird for them. Do not page on UEBA until two to four weeks of clean identity and endpoint data, and fix context before thresholds.",
         f"{G} §7–§8")
@@ -300,7 +399,7 @@ def build(prs):
     ], cols=2, h=3.4)
     T.caution_badge(s, T.W - T.MARGIN - 2.1, T.CONTENT_Y + 3.75)
 
-    # 21 — Hunting
+    # 27 — Hunting
     _, hrows = X.md_table(G, "9. Threat hunting", 0)
     s = T.content_slide(prs, "Hunting and retrohunt", SHORT, nxt(), TOTAL,
         "Hunting uses UDM search over the same model rules use, plus entity pages for pivoting. Three starter hunts: rare parent-child process pairs, first-seen external destinations per host, and dormant account activity — accounts silent for ninety days that suddenly log on. Retrohunt runs a saved rule version over history with identical semantics; results are detections, not alerts, so nobody gets paged. The table lists five triggers, from new CVEs to parser fixes. Record rule version, range, match count and conclusion in the case: we looked and found nothing is evidence only if recorded.",
@@ -315,7 +414,7 @@ def build(prs):
             col_widths=[1.6, 2.6, 1.8], y=T.CONTENT_Y + 2.05, font=13.5,
             alt="Five retrohunt triggers with ranges")
 
-    # 22 — SOAR pointer
+    # 28 — SOAR pointer
     s = T.content_slide(prs, "SOAR: where detections become work", SHORT, nxt(), TOTAL,
         "SecOps SOAR turns detections into cases: grouping, enrichment playbooks, approval-gated containment such as isolating a host or disabling a user, SLA timers and closure metrics. The one-paragraph version from the guide: automate enrichment fully, automate containment conditionally with human approval for destructive or irreversible steps, give every playbook failure branches, and feed closure reasons back into the rule-tuning queue. Deck 02 gives the full treatment — case lifecycle, playbook patterns, an end-to-end phishing walkthrough, and which playbook each of our fourteen YARA-L rules triggers.",
         f"{G} §11")
@@ -325,13 +424,13 @@ def build(prs):
             "Full treatment: Deck 02 — Google SecOps SOAR: case lifecycle, playbook patterns, phishing walkthrough, rule-to-playbook mapping for all 14 YARA-L rules.",
             size=19, color=T.MUTED, line_spacing=1.2)
 
-    # 23 — Divider Part 5
+    # 29 — Divider Part 5
     divider(prs, nxt, 5, "Part 5 — Night Shift",
             "What you will learn: one incident, four detections, nine minutes to containment.",
             "Part five replays Night Shift, the incident shared across all four platform guides with identical canonical facts. At 02:10 an external address brute-forces the svc-backup service account on SRV-BACKUP01. Fourteen failures land by 02:13, when a logon succeeds. U1 fires at 02:14, LSASS access follows at 02:16, shadow copies are deleted at 02:17, and a TI-listed domain resolves at 02:19. Watch how each detection adds evidence to one case.",
             f"{G} §12")
 
-    # 24 — Timeline
+    # 30 — Timeline
     s = T.content_slide(prs, "Night Shift timeline", SHORT, nxt(), TOTAL,
         "At 02:14 the U1 detection opens a case: fourteen failed logons for svc-backup from 203.0.113.9, then a success at 02:13, with outcome fields attached. Enrichment adds that SRV-BACKUP01 is the backup server at 10.0.5.23, criticality high, and that svc-backup normally logs on only from the backup VLAN. At 02:16 an unsigned binary opens LSASS, risk ninety-five, grouped into the same case. At 02:17 U2 fires on vssadmin delete shadows. At 02:19 U3 confirms the host resolved a TI-listed domain, resolving to 203.0.113.66, before isolation completed.",
         f"{G} §12")
@@ -347,7 +446,7 @@ def build(prs):
             "Host SRV-BACKUP01 (10.0.5.23) · attacker 203.0.113.9 · 14 failures 02:10–02:13 · success 02:13.",
             size=17, color=T.MUTED)
 
-    # 25 — Pivots, containment, closure
+    # 31 — Pivots, containment, closure
     s = T.content_slide(prs, "Night Shift: pivots, containment, closure", SHORT, nxt(), TOTAL,
         "Pivots run user to host to process: svc-backup's entity page shows ninety days of backup-VLAN logons until tonight, and retrohunt scopes the source IP across thirty days and the U3 domain across ninety, finding no other host. Containment is approval-gated: the analyst approves EDR isolation of the server, svc-backup is disabled and its password rotated, and the IP and domain are blocked through a reference-list update with expiry. The host is rebuilt from a gold image, because LSASS access means assume credential theft for that account. MTTD was four minutes, MTTC nine. The lesson becomes a new contributor rule: service-account logon from a non-service VLAN.",
         f"{G} §12")
@@ -362,7 +461,7 @@ def build(prs):
         ("Lesson: ", "new contributor rule — service-account logon from non-service VLAN."),
     ], y=T.CONTENT_Y + 2.6, size=18)
 
-    # 26 — Roadmap + pitfalls
+    # 32 — Roadmap + pitfalls
     s = T.content_slide(prs, "Roadmap: eight weeks, and the top pitfalls", SHORT, nxt(), TOTAL,
         "The roadmap runs eight weeks. Phase 0, week zero, settles decisions that are expensive to change: label vocabulary, namespace plan, data-RBAC scopes and retention sign-off. Phase 1, weeks one to two, lands identity and EDR with curated detections alerting off. Phase 2, weeks three to four, adds parser extensions and detection waves. Phase 3, weeks five to six, hardens to at least ninety-five percent field completeness on rule-critical fields. Phase 4, weeks seven to eight, purple-teams the rules and goes live. The top pitfalls are parser debt, label sprawl, the curated-rule flood, and alerts-only connectors.",
         f"{G} §13–§14")
@@ -376,7 +475,7 @@ def build(prs):
             col_widths=[1.6, 3.2], y=T.CONTENT_Y + 2.0, font=14,
             alt="Top four SecOps implementation pitfalls")
 
-    # 27 — Things that change + migration
+    # 33 — Things that change + migration
     _, trows = X.md_table(G, "Things that change", 0)
     show = [trows[i] for i in (0, 1, 2, 3, 4, 6)]
     s = T.content_slide(prs, "Things that change, and migration", SHORT, nxt(), TOTAL,
@@ -391,7 +490,7 @@ def build(prs):
             size=17, color=T.MUTED)
     T.caution_badge(s, T.W - T.MARGIN - 2.1, T.CONTENT_Y + 0.12)
 
-    # 28 — Interview + closing
+    # 34 — Interview + closing
     s = T.content_slide(prs, "Interview angles and closing", SHORT, nxt(), TOTAL,
         "Practise these three aloud. What is Google SecOps in one sentence? Google's cloud SIEM plus SOAR: it normalizes telemetry into UDM, detects with YARA-L, and keeps enough history to hunt backwards. A detection stopped firing after a firewall upgrade? Check pipeline health before rule logic: source volume, parser failure rate, field completeness. How do you test a YARA-L rule? Editor test run, retrohunt thirty to ninety days for precision, a benign-trigger positive test, then live with alerting off. Then go deeper: the YARA-L pack holds fourteen detections, and deck 02 covers SOAR.",
         f"{G} §1, §3.6, §5.5 + presentations/DESIGN.md §4.6")

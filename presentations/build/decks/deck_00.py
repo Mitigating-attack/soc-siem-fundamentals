@@ -12,7 +12,7 @@ import theme as T
 import extract as X
 
 SHORT = "00 · SIEM Platforms Overview"
-TOTAL = 20
+TOTAL = 27
 SEC_README = "guides/siem-platforms/README.md"
 COMMON = "guides/siem-platforms/00-common-concepts.md"
 SECOPS = "guides/siem-platforms/google-secops.md"
@@ -114,7 +114,131 @@ def build(prs):
             [[clean(c) for c in r] for r in rows],
             col_widths=[1.1, 1.5, 2.2, 1.6], alt="Parser, escape hatch and test tool per platform")
 
-    # 9–10 — Rosetta stone
+    # 9–15 — Concepts, with examples (expansion)
+    s = T.content_slide(prs, "Concepts: parsing, normalization, enrichment", SHORT, nxt(), TOTAL,
+        "Three words carry the whole pipeline, so define them in plain language. Parsing cuts raw log text into named fields: this substring is the account, that one is the source address. Normalization maps each vendor's field names and values into one common model, so a Windows logon and an Okta logon mean the same thing to a rule. Enrichment attaches context the log never carried: who owns this asset, how critical it is, where that address sits, whether threat intelligence has seen it. House rules: parsing before normalization, preserve the raw event, and map semantics, not names.",
+        f"{COMMON} §B + {SECOPS} §4.4 (enrichment)")
+    T.card_grid(s, [
+        ("Parsing — cut the text into fields",
+         "Raw log line → named fields: TargetUserName = svc-backup, IpAddress = 203.0.113.9, EventID = 4625.\n\nWhy it exists: you cannot search, join or count text you have not cut into fields."),
+        ("Normalization — one model for every vendor",
+         "Give every vendor's fields the same names: 'TargetUserName' (Windows) and 'user' (Linux) both become target.user.userid (UDM).\n\nWhy it exists: one rule per behaviour instead of one per vendor, and joins across sources become possible."),
+        ("Enrichment — attach context",
+         "The event gains what the log never said: SRV-BACKUP01 is the backup server, criticality High; 203.0.113.9 is external, TI: known scanning infrastructure; svc-backup has 90 days of logons only from the backup VLAN — this source is new.\n\nWhy it exists: the same event means different things on a backup server and a test VM — but stale context makes analytics confidently wrong."),
+    ], cols=3, h=4.2)
+    T._text(s, T.MARGIN, T.CONTENT_Y + 4.55, T.CONTENT_W, 0.6,
+            "House rules: parsing before normalization · preserve the raw event · map semantics, not names (the actor's IP, not “an IP in the log”).",
+            size=17, color=T.MUTED)
+
+    _, brows = X.md_table(COMMON, "B. Parsing and normalization", 0)
+    bmap = {clean(r[0]): clean(r[1]) for r in brows}
+    s = T.content_slide(prs, "One raw event, three transformations", SHORT, nxt(), TOTAL,
+        "Follow one event through the three transformations. The raw 4625 record carries the account svc-backup, the source 203.0.113.9, a failure result and the host SRV-BACKUP01. Parsing cuts those into fields. Normalization maps them into the common model — here UDM: target dot user dot userid, principal dot ip, security result action BLOCK, target hostname. Enrichment then adds the service-account identity, external-address context and the host's High criticality. Why it matters: a parser that mis-maps a field produces detections that fire on the wrong entity, which is worse than no detection at all.",
+        f"{COMMON} §B + {SECOPS} §4.4 (enrichment)")
+    T.table(s, ["Fact", "Raw event (4625)", "Parsed field", "Normalized (UDM example)", "Enriched"],
+            [["Account", "TargetUserName: svc-backup", "targetUserName = \"svc-backup\"", bmap["Account"], "Service account; normally logs on from the backup VLAN"],
+             ["Source IP", "IpAddress: 203.0.113.9", "ipAddress = 203.0.113.9", bmap["Source IP"], "External; TI: known scanning infrastructure (VT/Mandiant); svc-backup's first logon from outside the backup VLAN"],
+             ["Result", "EventID 4625 — logon failure", "eventID = 4625", bmap["Result"], "Counts toward brute-force thresholds"],
+             ["Host", "Computer: SRV-BACKUP01", "computer = SRV-BACKUP01", bmap["Host"], "Backup server; criticality High"]],
+            col_widths=[0.85, 1.7, 1.7, 1.85, 2.1], font=13.5, header_font=14.5, row_h=0.72,
+            alt="One 4625 event through parsing, normalization and enrichment")
+    T._text(s, T.MARGIN, T.CONTENT_Y + 3.85, T.CONTENT_W, 1.1,
+            "Why it matters: a mis-mapped field makes detections fire on the wrong entity — worse than no detection. Preserve the raw event so a wrong parser can be fixed and re-run.",
+            size=18, color=T.TEXT, line_spacing=1.2)
+
+    s = T.content_slide(prs, "Correlation, explained", SHORT, nxt(), TOTAL,
+        "Correlation is how separate events become one finding, and it comes in three shapes. A single-event rule fires on one record: shadow-copy deletion (U2) is the incident the first time it appears. A lone failed logon is not a single-event rule — on its own it is usually a mistyped password. A threshold rule counts: ten or more failures for one account inside a window is no longer a typo. A sequence rule orders events: failures followed by a success is the shape of a guessed password working. Night Shift runs all three ideas together: fourteen failures between 02:10 and 02:13, a success at 02:13, and the U1 alert at 02:14. One failed logon is noise; the sequence is the attack.",
+        f"{SECOPS} §6 + {COMMON} §C")
+    T.bullets(s, [
+        ("Single event: ", "one record is enough — vssadmin delete shadows (U2) is the incident the first time it appears. A lone 4625 is not: it is usually a typo."),
+        ("Threshold: ", "count within a window — 10+ failures for one account in 10 minutes is no longer a typo."),
+        ("Sequence: ", "order matters — failures followed by a success is the shape of a guessed password working."),
+        ("Key: ", "which field must match — user? source? both? The key decides which attack you can see."),
+    ], y=T.CONTENT_Y + 0.1, size=17.5, gap=6)
+    T.timeline(s, [
+        ("02:10", "First failure: 203.0.113.9 → svc-backup"),
+        ("02:10–02:13", "14 failures accumulate"),
+        ("02:13", "Successful logon (4624)"),
+        ("02:14", "U1 alert: brute force → success"),
+    ], y=T.CONTENT_Y + 3.35, alt="Correlation example: failures, success, alert")
+    T._text(s, T.MARGIN, T.CONTENT_Y + 4.75, T.CONTENT_W, 0.5,
+            "Why it matters: one failed logon is noise; the sequence is the attack. Correlation turns events into evidence.",
+            size=17.5, color=T.MUTED)
+
+    _, lrows = X.md_table(COMMON, "C. Detection engineering lifecycle", 0)
+    s = T.content_slide(prs, "The detection lifecycle", SHORT, nxt(), TOTAL,
+        "Every detection, in every tool, walks the same eight stages: idea, data check, write, test, shadow, tune, promote, review. Walk U1 through them. The idea: brute force followed by success. Data check: are the 4625 and 4624 fields populated — account, source address, result? Write: join failure and success events on the account. Test: editor test run plus a benign trigger, twelve bad passwords on a test account. Shadow: live with alerting off while precision is measured. Tune: structured exclusions for jump hosts. Promote: enable alerting. Review: monthly precision from dispositions. A rule that has never fired on a known positive is a hope, not a control.",
+        f"{COMMON} §C + {SECOPS} §5.5")
+    stages = ["Idea"] + [clean(r[0]).replace("Shadow / silent", "Shadow") for r in lrows]
+    T.chevrons(s, stages, y=T.CONTENT_Y + 0.25, active=4, alt="The eight-stage detection lifecycle")
+    left = [
+        ("Idea — ", "brute force then success (U1): failures alone are noise, the success is the signal."),
+        ("Data check — ", "4625s in the last 7 days: account + source IP populated on ≥99%? An empty IP silently breaks the join."),
+        ("Write — ", "join $fail and $ok on the account, 10-minute window, threshold 10."),
+        ("Test — ", "editor test run + benign trigger: 12 bad passwords on a test account must fire it."),
+    ]
+    right = [
+        ("Shadow — ", "live rule, alerting off; measure precision before anyone gets paged."),
+        ("Tune — ", "structured exclusions (jump hosts) with owner + expiry; adjust threshold from data."),
+        ("Promote — ", "enable alerting only after the shadow numbers say the rule earns it."),
+        ("Review — ", "monthly precision from dispositions; under 30% for two months → rework."),
+    ]
+    T.bullets(s, left, x=T.MARGIN, y=T.CONTENT_Y + 1.85, w=5.9, size=16.5, gap=8)
+    T.bullets(s, right, x=T.MARGIN + 6.3, y=T.CONTENT_Y + 1.85, w=5.8, size=16.5, gap=8)
+    T._text(s, T.MARGIN, T.CONTENT_Y + 4.75, T.CONTENT_W, 0.5,
+            "Why it matters: “A rule that has never fired on a known positive is a hope, not a control.”",
+            size=17.5, color=T.MUTED)
+
+    s = T.content_slide(prs, "MITRE ATT&CK mapping, with an example", SHORT, nxt(), TOTAL,
+        "MITRE ATT&CK is a public catalogue of attacker techniques, each with an ID, so an analyst anywhere knows what T1110.001 means. U1 maps to T1110.001, Brute Force: Password Guessing, under the Credential Access tactic. Map honestly: U1 detects password guessing, and it does not claim credential stuffing, which is T1110.004 — precision in mapping matters. This repo pins ATT&CK v20 because IDs move between releases. And coverage is counted only when it is tested: data flows, the rule is live, and its benign-trigger test passes. Rule-exists does not equal covered.",
+        f"{COMMON} §D + guides/07-detection-rules-explained.md §Example rule, explained line by line")
+    T.metric_cards(s, [
+        ("T1110.001", "Brute Force: Password Guessing", "tactic: Credential Access · ATT&CK v20 pin"),
+        ("U1", "10+ failures → success, 10 min", "the detection being mapped"),
+        ("≠ T1110.004", "not credential stuffing", "honest mapping: claim only what the rule detects"),
+    ], y=T.CONTENT_Y + 0.2, h=1.8)
+    T.numbered_steps(s, [
+        ("Pin the version", "ATT&CK releases about twice a year and IDs move; this repo pins v20."),
+        ("Map from the rule packs", "every rule carries a MITRE ATT&CK line; the Navigator layer shows documented coverage."),
+        ("Count only tested coverage", "only claim a technique if you have seen the rule fire on a safe test of it. Rule-exists ≠ covered."),
+        ("Diff documented vs deployed", "the gap is your deployment backlog."),
+    ], y=T.CONTENT_Y + 2.3)
+
+    s = T.content_slide(prs, "Tuning false positives, with numbers", SHORT, nxt(), TOTAL,
+        "A false positive is an alert on innocent activity, and tuning is how you afford a rule. Worked example: a noisy logon rule fires 38 alerts a week and only 3 are real, so precision is 3 over 38, about 8 percent. Investigation shows the noise is an expired service-account password retrying from the backup VLAN, plus jump-host retries. Tune in the section 5.5 order: first tighten the logic — require a success after the failures, context not just counts. Second, add a structured exclusion scoped narrowly: svc-backup only when the source is the backup VLAN, in a reference list with an owner and an expiry — never exclude the account itself, because Night Shift attacks svc-backup from outside. Third, raise the threshold only if the data supports it: 10 to 12 is safe here, while 20 would miss Night Shift's 14 failures, a false negative. Fourth, narrow scope with labels. Every tuning step trades precision for recall, so after each change check that the known positive — Night Shift, 14 failures then a success — still fires. Result in this worked example: 4 alerts a week, 3 real, precision 75 percent. A SOC that tolerates noisy rules trains analysts to ignore alerts.",
+        f"guides/07-detection-rules-explained.md §False positives and tuning + {SECOPS} §5.5–§5.6")
+    T.metric_cards(s, [
+        ("38 / week", "alerts before tuning", "worked example"),
+        ("3", "real incidents among them", "35 false positives: expired svc password + jump-host retries"),
+        ("≈8%", "precision (3 ÷ 38)", "under 30% → rework or demote"),
+    ], y=T.CONTENT_Y + 0.2, h=1.9)
+    T.numbered_steps(s, [
+        ("Tighten logic first", "require success after failures — context, not just counts."),
+        ("Structured exclusion", "svc-backup only from the backup VLAN; owner + expiry. Never exclude the account."),
+        ("Raise threshold — carefully", "10 → 12 here; 20 would miss Night Shift's 14 failures."),
+        ("Narrow scope with labels", "§5.5 order; after each step the known positive must still fire (recall)."),
+    ], y=T.CONTENT_Y + 2.2)
+    T._text(s, T.MARGIN, T.CONTENT_Y + 4.85, T.CONTENT_W, 0.5,
+            "Result (worked example): 4 alerts/week · 3 real · precision 75% — noisy rules train analysts to ignore alerts.",
+            size=16.5, color=T.TEXT, line_spacing=1.2)
+
+    _, mrows = X.md_table(SECOPS, "10. Dashboards & reporting", 0)
+    mdef = {clean(r[1]): clean(r[2]) for r in mrows}
+    s = T.content_slide(prs, "SOC metrics: MTTD, MTTA, MTTC — worked", SHORT, nxt(), TOTAL,
+        "Metrics only help if they are defined once and published beside the dashboard. MTTD is the mean of first alert minus earliest malicious event, over confirmed incidents. Night Shift: the first malicious event is 02:10 and the alert lands at 02:14, so MTTD is 4 minutes. Response time splits into MTTA, alert to acknowledged, and MTTC, alert to containment — Night Shift contained 9 minutes after the alert. Rule precision is true positives over all alerts per rule, the number the tuning slide just moved. Why it matters: undefined metrics get gamed, and a quietly redefined metric manufactures improvement that never happened. Never change a definition silently.",
+        f"{SECOPS} §10 + §12 + {COMMON} §E")
+    T.table(s, ["Metric", "Definition (guide §10)", "Night Shift, worked"],
+            [["MTTD", mdef["MTTD"], "02:14 alert − 02:10 first event = 4 min"],
+             ["MTTA", mdef["MTTA"], "02:14 → 02:19 = 5 min (illustrative ack; track P90 by severity)"],
+             ["MTTC", mdef["MTTC"], "contained 9 min after the 02:14 alert"],
+             ["Rule precision", mdef["Rule precision"], "worked example: 3/38 ≈ 8% → 3/4 = 75% after tuning"]],
+            col_widths=[1.3, 3.4, 2.6], font=14, header_font=14.5, row_h=0.72,
+            alt="MTTD, MTTA, MTTC and rule precision with Night Shift values")
+    T._text(s, T.MARGIN, T.CONTENT_Y + 3.85, T.CONTENT_W, 1.2,
+            "‘MTTR’ is used loosely — say which leg you mean: to containment (= MTTC) or to closure. Why it matters: undefined metrics get gamed. Define them once, publish the definitions beside the dashboard, and never change one silently.",
+            size=18, line_spacing=1.2)
+
+    # 16–17 — Rosetta stone
     headers, rows = X.md_table(SEC_README, "Terminology Rosetta stone", 0)
     rows = [[clean(c) for c in r] for r in rows]
     s = T.content_slide(prs, "Rosetta stone (1/2)", SHORT, nxt(), TOTAL,
@@ -131,7 +255,7 @@ def build(prs):
             alt="Rosetta stone part 2: watchlist, query language, behaviour analytics, SOAR")
     T.caution_badge(s, T.W - T.MARGIN - 2.1, T.CONTENT_Y + 4.55)
 
-    # 11–12 — Comparison matrix
+    # 18–19 — Comparison matrix
     headers, rows = X.md_table(SEC_README, "Comparison matrix", 0)
     rows = [[clean(c) for c in r] for r in rows]
     s = T.content_slide(prs, "Comparison matrix (1/2)", SHORT, nxt(), TOTAL,
@@ -147,7 +271,7 @@ def build(prs):
             col_widths=[1.25, 1.6, 1.6, 1.5, 1.45], font=13.5, header_font=14,
             alt="Comparison matrix part 2: SOAR, multi-tenancy, cost model, best fit, learning curve, lab-friendliness")
 
-    # 13 — How to choose
+    # 20 — How to choose
     s = T.content_slide(prs, "How to choose: six questions", SHORT, nxt(), TOTAL,
         "There is no winner — answer these six questions and the matrix narrows itself. Must data stay on-prem? That points to QRadar, FortiSIEM or Wazuh; a cloud-first estate points to SecOps. Licence budget versus people budget: Wazuh trades licence cost for engineering time, commercial platforms trade the reverse. Estate gravity matters: a Fortinet-heavy network makes FortiSIEM's CMDB pay off, Google-heavy estates get native SecOps feeds, and existing QRadar skills are an asset. Then multi-tenancy, host-telemetry depth, and the skills your team already has.",
         f"{SEC_README} §How to choose")
@@ -160,7 +284,7 @@ def build(prs):
         ("6 · Team skills", "XML-and-Linux team → Wazuh. GUI analysts → FortiSIEM/QRadar. Detection engineers who write code → YARA-L or Wazuh XML."),
     ], cols=3)
 
-    # 14 — Lifecycle
+    # 21 — Lifecycle
     s = T.content_slide(prs, "One lifecycle, four toolboxes", SHORT, nxt(), TOTAL,
         "Detection engineering runs one lifecycle in every tool: idea, data check, write, test, shadow mode, tune, promote, review. Only the buttons differ — shadow mode means alerting off in SecOps, offense action off in QRadar, test mode in FortiSIEM, and level-zero rules in Wazuh. Whatever the mechanism: rules in Git, peer review before production, a benign-trigger positive test per rule, and re-test after parser changes. A rule that has never fired on a known positive is a hope, not a control.",
         f"{COMMON} §C")
@@ -172,12 +296,12 @@ def build(prs):
             "Shadow mode per tool: SecOps — live rule, alerting off · QRadar — offense action off · FortiSIEM — test mode † · Wazuh — level 0 / no-alert rules.",
             size=17, color=T.MUTED)
 
-    # 15 — Same rule, four dialects
+    # 22 — Same rule, four dialects
     yaral = X.first_code(SECOPS, "5.6 Worked example U1")
     wazuh_xml = X.first_code(WAZUH, "U1")
     forti_xml = X.first_code(FORTI, "U1. Brute force")
     s = T.content_slide(prs, "Same rule, four dialects", SHORT, nxt(), TOTAL,
-        "Here is U1 — ten or more failed logons for one account from one source, then a success within ten minutes — in four spellings. YARA-L joins two event variables on a user placeholder. QRadar pairs a threshold building block with a sequence rule and indexes the offense on the source IP. FortiSIEM aggregates two subpatterns joined by FOLLOWED_BY on shared group-by keys. Wazuh counts with frequency rules pinned by same_field. Spelling differs; intent doesn't. Deck 06 walks every line.",
+        "Here is U1 — ten or more failed logons for one account, then a success within ten minutes — in four spellings. YARA-L joins two event variables on a user placeholder only, so SecOps keys on the account alone; QRadar, FortiSIEM and Wazuh also key on the source. QRadar pairs a threshold building block with a sequence rule and indexes the offense on the source IP. FortiSIEM aggregates two subpatterns joined by FOLLOWED_BY on shared group-by keys. Wazuh counts with frequency rules pinned by same_field. Spelling differs; intent doesn't. Deck 06 walks every line.",
         f"{SECOPS} §5.6 + {QRADAR} §5 U1 + {FORTI} §5 U1 + {WAZUH} §5 U1")
     pw = (T.CONTENT_W - 0.3) / 2
     ph = (T.CONTENT_H - 0.3) / 2
@@ -194,18 +318,18 @@ def build(prs):
                  "<rule id=\"100102\" level=\"10\"\n  frequency=\"10\" timeframe=\"300\">\n  <if_matched_sid>100101</…>\n  <same_field>…ipAddress</…>\n<rule id=\"100103\" level=\"14\"\n  timeframe=\"600\">  <!-- success -->",
                  T.MARGIN + pw + 0.3, T.CONTENT_Y + 0.1 + ph + 0.25, pw, ph, size=12.5)
 
-    # 16 — ATT&CK honestly
+    # 23 — ATT&CK honestly
     s = T.content_slide(prs, "Proving ATT&CK coverage honestly", SHORT, nxt(), TOTAL,
         "Coverage claims are easy to inflate, so the method is strict. First, pin the ATT&CK version — this repo pins ATT&CK v20, the version the Sigma pack uses; v20 renumbered the defense-impairment family, for example T1070.001 became T1685.005. Second, map from the rule packs and generate a Navigator layer with the repo's attack_layer.py tool. Third, count only tested coverage: a technique is covered when data flows, a rule is live, and its benign-trigger test passes. Fourth, diff documented against deployed coverage — the gap is your deployment backlog. Rule-exists does not equal covered.",
         f"{COMMON} §D")
     T.numbered_steps(s, [
         ("Pin the version", "this repo pins ATT&CK v20 (IDs move between releases — v20 renumbered T1070.001 → T1685.005)."),
         ("Map from the packs", "every rule carries a MITRE ATT&CK line; tools/attack_layer.py generates the Navigator layer (documented coverage)."),
-        ("Count only tested coverage", "data flows + rule live + benign-trigger test passes. Rule-exists ≠ covered."),
+        ("Count only tested coverage", "only claim a technique if you have seen the rule fire on a safe test of it. Rule-exists ≠ covered."),
         ("Diff documented vs deployed", "export live rules, aggregate the same way; the gap is your deployment backlog."),
     ])
 
-    # 17 — Ten metrics
+    # 24 — Ten metrics
     headers, rows = X.md_table(SECOPS, "10. Dashboards & reporting", 0)
     s = T.content_slide(prs, "Ten metrics, defined once", SHORT, nxt(), TOTAL,
         "Ten metrics, defined once and published beside the dashboard. MTTD, MTTA and MTTC track detection, acknowledgement and containment speed on confirmed incidents. Rule precision below thirty percent means rework. Source-health SLA targets ninety-nine percent of critical log types in band. ATT&CK coverage counts tested techniques only. The discipline matters more than the tooling: pick few metrics, define them once, and never change a definition silently — a quietly redefined metric manufactures improvement that never happened.",
@@ -215,7 +339,7 @@ def build(prs):
             col_widths=[1.6, 3.4, 1.3], font=13.5, header_font=14.5, row_h=0.44,
             alt="Ten SOC metrics with definitions and direction")
 
-    # 18 — Night Shift timeline
+    # 25 — Night Shift timeline
     s = T.content_slide(prs, "Night Shift: one incident, four tools", SHORT, nxt(), TOTAL,
         "Night Shift is the shared incident every platform guide investigates, and all four guides now use identical canonical facts. At 02:10 an external address, 203.0.113.9, starts brute-forcing the svc-backup service account on SRV-BACKUP01. Fourteen failures land by 02:13, when a logon succeeds. The U1 detection fires at 02:14, LSASS access follows at 02:16, shadow copies are deleted at 02:17, and at 02:19 the host reaches a threat-intel-listed destination. Each platform deck replays this night with its own telemetry and pivots.",
         f"{SEC_README} (Night Shift canonical facts) + {SECOPS} §12")
@@ -231,7 +355,7 @@ def build(prs):
             "Canonical facts — identical in all four guides: attacker 203.0.113.9 · host SRV-BACKUP01 (10.0.5.23) · MTTD 4 min · MTTC 9 min (SecOps §12).",
             size=16.5, color=T.MUTED)
 
-    # 19 — Where the incident lives
+    # 26 — Where the incident lives
     s = T.content_slide(prs, "Where the incident lives", SHORT, nxt(), TOTAL,
         "The container shapes the analyst's night. In SecOps the detections group into a case with outcome fields attached. In QRadar they become offenses — indexed, magnitude-scored, and chained by shared host and user. In FortiSIEM they arrive as an incident cluster carrying CMDB context: the target is the backup server, criticality High. In Wazuh there is no native case object, so level-14 alerts open a TheHive case by webhook and the case tool becomes the system of record. Same night, four workspaces.",
         f"{SECOPS} §12 + {QRADAR} §12 + {FORTI} §12 + {WAZUH} §12")
@@ -242,7 +366,7 @@ def build(prs):
         ("Wazuh — alert docs → case", "No native case object: level-14 alert opens a TheHive case via webhook; Shuffle runs containment."),
     ], cols=4, h=3.4)
 
-    # 20 — Closing
+    # 27 — Closing
     s = T.content_slide(prs, "Closing: where to go next", SHORT, nxt(), TOTAL,
         "You now have the map: one pipeline, four data models, one lifecycle, and one incident seen four ways. Deck 01 goes deep on Google SecOps, deck 02 on its SOAR, decks 03 to 05 cover QRadar, FortiSIEM and Wazuh on the same skeleton, deck 06 translates one detection across five dialects, and deck 07 turns the repo into interview preparation. The guides are the source of truth — every slide in this series names its guide section in the notes. Pick a good first issue and contribute; the ten-minute path is in CONTRIBUTING.md.",
         f"{SEC_README} §Reading order + presentations/DESIGN.md §4.6")
