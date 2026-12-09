@@ -124,13 +124,13 @@ A cryptographic hash maps data of any length to a fixed-length digest: SHA-256 o
 ```
 SHA-256("Meridian Pay")  = 2e1a5cbaf908d7b83f3dd251868ade27
                            da2ad1edf38827148fa18765e406adce
-SHA-256("Meridian Pay.") = a177fc0a7ce87a8c2b8498bf911fc1b
-                           aa07b412b3ed381cac7da088473b422cc
+SHA-256("Meridian Pay.") = a177fc0a7ce87a8c2b8498bf911fc1ba
+                            a07b412b3ed381cac7da088473b422cc
 ```
 
 One added full stop flips roughly half the output bits, with no visible relationship between digests — the avalanche property. A hash cannot be "edited" toward a target; there is only brute force.
 
-**Birthday bound.** Collision resistance is weaker than digest length suggests: by the birthday paradox, finding *any* two inputs with the same *n*-bit hash takes about 2^(n/2) work, not 2^n. In plain words: you do not need to match one specific fingerprint — any two matching fingerprints break it, and matches arrive at the square root of the space. For SHA-256 that is roughly **2^128** evaluations (the 50% point is about 1.25 × 2^128) — beyond any plausible attacker, hence still approved. A 128-bit hash, by contrast, offers only ~2^64 collision resistance, within reach of a well-funded attacker — before any mathematical weakness is found.
+**Birthday bound.** Collision resistance is weaker than digest length suggests: by the birthday paradox, finding *any* two inputs with the same *n*-bit hash takes about 2^(n/2) work, not 2^n. In plain words: you do not need to match one specific fingerprint — any two matching fingerprints break it, and matches arrive at the square root of the space. For SHA-256 that is roughly **2^128** evaluations (the 50% point is about 1.18 × 2^128 (√(2 ln 2))) — beyond any plausible attacker, hence still approved. A 128-bit hash, by contrast, offers only ~2^64 collision resistance, within reach of a well-funded attacker — before any mathematical weakness is found.
 
 **Why MD5 fell.** MD5 (128-bit) started at ~2^64 birthday resistance, then cryptanalysis collapsed it: practical collisions (2004), then *chosen-prefix* collisions used to forge a rogue CA certificate. SHA-1 followed (collision, 2017). Collision resistance dies first — migrate before the break is practical (SP 800-131A).
 
@@ -332,7 +332,7 @@ Three lessons. **Rotation is a state transition, not an event**: the rule "v1 mu
 | 3 | Tamper *detection and response* (zeroization on enclosure opening) + *identity-based* authentication + protected entry/output of sensitive security parameters (encrypted transfer; split-knowledge manual entry) + environmental failure protection/testing | HSMs guarding high-value keys |
 | 4 | Complete envelope vs penetration from any direction + mandatory environmental-attack protection + multi-factor authentication | Modules in hostile locations |
 
-The jump that matters is Level 2 → 3: evidence becomes response, and "acting as officer" becomes "this named officer." Identity-based authentication strengthens M-of-N quorum — the module can count distinct, authenticated individuals — but quorum counting itself is a module service feature, not something Level 3 authentication creates. In plain words: Level 3 means the box destroys its keys if attacked, knows which person is operating it, and was lab-tested in exactly this configuration; the certificate is the proof. Read certificates as written: the **overall** level is the lowest rated area, and certificates list exceptions (areas marked not applicable), so "Level 3 in every area" is not how a real certificate reads. Level 3 is the common HSM target. FIPS 140-2 validations were usable until 2026-09-21 and moved to the CMVP Historical list on 2026-09-22 **(verify current)**. Always check certificate number, validated firmware, and approved-mode conditions.
+The jump that matters is Level 2 → 3: evidence becomes response, and "acting as officer" becomes "this named officer." M-of-N quorum is a separate mechanism: the role's authentication secret is split across N PED keys and any M of them rebuild it — distinctness comes from giving each key to a different named person, not from the module recognising individuals. In plain words: Level 3 means the box destroys its keys if attacked, knows which person is operating it, and was lab-tested in exactly this configuration; the certificate is the proof. Read certificates as written: the **overall** level is the lowest rated area, and certificates list exceptions (areas marked not applicable), so "Level 3 in every area" is not how a real certificate reads. Level 3 is the common HSM target. FIPS 140-2 certificates moved to the CMVP Historical list around 2026-09-21: modules on the Historical list are not accepted for new federal procurements, while existing deployments continue under each agency's risk decision **(verify current CMVP wording)**. Always check certificate number, validated firmware, and approved-mode conditions.
 
 > **Interview angle:** "What does FIPS 140-3 Level 3 mean?" — An accredited lab validated the module, in a specific configuration, at an overall Level 3 (the lowest rated area, with any not-applicable areas listed as exceptions on the certificate): tamper response with zeroization, identity-based operator authentication, and protected entry/output of sensitive security parameters. It describes the module, not the surrounding system — verify it on the CMVP certificate, not the brochure.
 
@@ -362,7 +362,7 @@ Thales enters where keys need a protected home and central governance: **Luna HS
 
 ## Things that change
 
-- **FIPS 140-2 → 140-3.** 140-2 validations were usable until 2026-09-21 and moved to the CMVP Historical list on 2026-09-22. Re-check CMVP status and successor dates before citing validation status **(verify current)**.
+- **FIPS 140-2 → 140-3.** 140-2 certificates moved to the CMVP Historical list around 2026-09-21 — no new federal procurements against them; existing deployments continue under agency risk decisions. Re-check CMVP status and successor dates before citing validation status **(verify current)**.
 - **Algorithm approvals.** NIST revises approved algorithms, key sizes, and transition timelines (see the current SP 800-131A revision) when you set key sizes and cryptoperiods **(verify current)**.
 - **PQC adoption.** FIPS 203/204/205 are final; product support, hybrid TLS, and CMVP validation of PQC modules move quickly. Treat specific product claims as **(verify current)**.
 - **TLS and public PKI practice.** RFC 9846 obsoleted RFC 8446 in July 2026 (wire-compatible TLS 1.3 revision) — cite 9846 for TLS 1.3; RFC 5280 remains the X.509 profile. CA/Browser Forum requirements (certificate lifetimes, revocation) change on their own schedule **(verify current)**.

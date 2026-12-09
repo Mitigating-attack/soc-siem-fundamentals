@@ -14,7 +14,7 @@
 - Identity: users, groups, domains, client registration, external authentication.
 - KMIP as the client wire protocol, and how it differs from PKCS#11.
 - The REST API in plain words: tokens, example calls, and when to choose REST, KMIP or PKCS#11.
-- Interface certificates: how an application proves its identity to CTM, and what happens when a certificate expires.
+- Interface (server) and client certificates: how both sides prove identity to each other, and what happens when a certificate expires.
 - What each connector protects, and what the SOC should watch.
 - Clustering, backup and logging — including incident-grade failure modes.
 
@@ -79,7 +79,7 @@ CTM turns that scatter into one managed system:
 |---|---|---|
 | Where is the key? | Copied onto every server that needs it; copies drift and multiply | Held in CTM; systems ask for key operations or fetch keys under policy |
 | Who owns it? | Often nobody; the person who created it may have left | A named owner/group on the key object (§5) |
-| How do we rotate it? | Edit every copy, restart everything, hope nothing breaks | Create a new version in CTM; systems re-wrap in the background (§5) |
+| How do we rotate it? | Edit every copy, restart everything, hope nothing breaks | Create a new version in CTM for app-consumed keys; databases rekey on their own command (§5) |
 | Who used it last week? | Check each server's local logs, if they exist | One audit trail in CTM, forwarded to the SIEM (§11) |
 | How do we cut off one server? | Change the key everywhere, because every copy is the same secret | Revoke that server's client registration; other systems keep working (§6) |
 
@@ -113,7 +113,7 @@ CTM exposes five interfaces (verify current names and ports against your version
 
 | Interface | Port | Who uses it | Notes |
 |---|---|---|---|
-| Web | 80/443 | Admins, key users, automation | One interface serving three faces: the Web UI (GUI), the REST API, and the `ksctl` CLI, which rides the REST API (verify current) |
+| Web | 443 (80 is an HTTP→HTTPS redirect, not a service) | Admins, key users, automation | One interface serving three faces: the Web UI (GUI), the REST API, and the `ksctl` CLI, which rides the REST API (verify current) |
 | SSH | 22 | Appliance administrators | The administrative shell path — upgrades, system tasks, emergency access. For the SOC this is an admin path like any other: monitor it, do not discover it during an incident |
 | NAE-XML | 9000 | Application-protection clients | Vendor API for app-layer crypto (verify current scope) |
 | KMIP | 5696 | Storage, hypervisors, databases, backup | Mutual TLS (§8) |
@@ -185,7 +185,7 @@ Key attributes are where security is actually decided. The important ones (verif
 | Attribute | What it decides | SOC relevance |
 |---|---|---|
 | Usage mask | Permitted operations (encrypt, sign, wrap…) | Decrypt-only key suddenly wrapping = red flag |
-| Exportability | May material leave CTM (typically wrapped, under policy)? | Flips to exportable = theft preparation |
+| Exportability (`unexportable`) | May material leave CTM (typically wrapped, under policy)? | `unexportable` true→false (or a policy change enabling it) = theft preparation |
 | Owner | Accountable user/group | Orphaned keys are audit findings |
 | State | Pre-active, active, deactivated, compromised, destroyed (verify current names) | Use of deactivated/compromised key should alarm |
 | Deletability | May the key be deleted/destroyed? | Destroying a key destroys its data |
@@ -194,20 +194,22 @@ Key attributes are where security is actually decided. The important ones (verif
 
 #### Worked example: rotating the Oracle TDE master key
 
-Meridian Pay rotates `meridian-tde-master` on its 12-month schedule. Versioning, not replacement, is the mechanism:
+Meridian Pay rotates `meridian-tde-master` on its 12-month schedule. The mechanism is the *database's* rekey, not a manager-side version bump:
 
-1. **v1 is active.** Oracle tablespaces are encrypted under DEKs; those DEKs are wrapped under master-key version 1. Every unwrap request names v1.
-2. **Rotation creates v2.** On schedule, CTM creates version 2 under the same object name, `meridian-tde-master`. The name, owner, usage mask and policy do not change — only the material version does (verify current versioning behaviour).
-3. **New wraps use v2.** The database re-wraps its DEKs under v2 in the background. **The DEKs themselves are unchanged** — no tablespace data is re-encrypted; only the wrapping layer changes.
-4. **v1 becomes decrypt-only.** v1 can still unwrap but no longer wraps new material, so old backups referencing v1 keep working while the estate converges on v2.
-5. **v1 is archived after retention.** After the retention window in which v1-wrapped backups may still be restored, v1 moves to archived/deactivated, and eventually destruction under quorum (§7) once no backup under it survives.
+1. **The current master key is active.** Oracle tablespaces are encrypted under DEKs; those DEKs are wrapped under the current master key. Every unwrap request names it.
+2. **The database initiates rotation.** Oracle runs its own rekey (`ADMINISTER KEY MANAGEMENT SET KEY …`): it asks the external keystore — through the PKCS#11/key-agent path to CTM — for a **new master-key object** with its own label, activates it, and deactivates the previous one. SQL Server's EKM path is analogous: create a new asymmetric key in the provider, then `ALTER DATABASE ENCRYPTION KEY … ENCRYPTION BY SERVER ASYMMETRIC KEY`. (How the CTM TDE connector surfaces the new key — new object versus version — verify current; the database-driven shape is the point.)
+3. **DEKs are re-wrapped under the new master key.** **The DEKs themselves are unchanged** — no tablespace data is re-encrypted; only the wrapping layer changes. This re-wrap is driven by the database as part of its rekey, not something CTM does to the database "in the background".
+4. **The old master key stays available.** It can still unwrap, so old backups referencing it keep working while the estate converges on the new key.
+5. **The old key is archived after retention.** After the retention window in which old-key-wrapped backups may still be restored, the old key moves to archived/deactivated, and eventually destruction under quorum (§7) once no backup under it survives.
+
+Keep the two rotation stories separate: keys applications consume through REST or KMIP rotate by manager-side versioning (Example call 3 above); database TDE master keys rotate by database-initiated rekey creating a new key object.
 
 | Version state | May wrap new DEKs? | May unwrap existing DEKs? | Typical moment |
 |---|---|---|---|
-| v2 — active | Yes | Yes | After rotation completes |
-| v1 — decrypt-only | No | Yes | Re-wrap finished, backups still referencing v1 |
-| v1 — archived | No | Restore-only, by procedure | Retention window closing |
-| v1 — destroyed | No | No | Last v1 backup expired; destruction quorum-approved |
+| New master key — active | Yes | Yes | After the database rekey completes |
+| Old master key — decrypt-only | No | Yes | Re-wrap finished, backups still referencing it |
+| Old master key — archived | No | Restore-only, by procedure | Retention window closing |
+| Old master key — destroyed | No | No | Last backup under it expired; destruction quorum-approved |
 
 This prevents the classic rotation outage: replacing a key outright strands every backup wrapped under the old material. Destruction is gated on backup retention, not the calendar alone.
 
@@ -217,7 +219,7 @@ CTM also manages **certificates** (local CAs and external CAs trusted for client
 
 > **SOC angle:** Build your monitoring around attribute changes, not just key use. Exportability flips, usage-mask widening, owner changes and state changes to compromised/destroyed are small, rare, high-signal events — ideal detection material (guide 04, detection D2).
 
-> **Interview angle:** "Rotate a TDE master key without downtime?" — New version in the manager, database re-wraps data keys in the background, old version decrypt-only until done, then deactivate. Envelope encryption makes it a background task, not an outage.
+> **Interview angle:** "Rotate a TDE master key without downtime?" — The database runs the rekey, which creates a new master-key object in the external key manager; DEKs are re-wrapped (data is not re-encrypted), the old key stays decrypt-only for backups, then it is deactivated on the retention schedule. Envelope encryption makes it a metadata task, not an outage — but it is the database's task, not a manager version bump.
 
 ## 6. Identity, domains and access
 
@@ -233,7 +235,7 @@ Permissions come from **groups**. Vendor docs describe system-defined groups inc
 
 ### Client registration
 
-Machines authenticate too. Since 2.2.0, **client registration is mandatory**: CTM recognises only registered clients, each with a certificate (verify current). Certificates come from CTM's local CA or a trusted external CA; registration is manual or automated with an administrator-created **registration token** (verify current flow). Registered clients join client groups governing service enrolment (verify current).
+Machines authenticate too, but registration scope depends on the interface. For **KMIP clients** (and agent families such as CTE), registration with a certificate is mandatory in current releases (mandatory-registration behaviour dates to 2.2.0 — verify current scope and version). NAE access follows the NAE interface's mode (certificate and/or password — see interface modes below), and REST callers authenticate as users or service accounts, not as registered clients. Do not carry the KMIP rule across every interface. Certificates come from CTM's local CA or a trusted external CA; registration is manual or automated with an administrator-created **registration token** (verify current flow). Registered clients join client groups governing service enrolment (verify current).
 
 This enables the Night Shift answer (guide 04): `SRV-BACKUP01` has its own registration, so Meridian Pay can revoke it alone and cut the compromised host off from backup keys.
 
@@ -243,13 +245,13 @@ CTM can authenticate against LDAP/AD and OIDC (verify current), moving password 
 
 > **SOC angle:** Alert on group-membership changes for Key Users, Client Admins and administrator groups; on new client registrations (especially auto-registrations); and on authentication-source changes. These map to detection D3 in guide 04.
 
-## Interface certificates: how an application proves who it is
+## Interface (server) and client certificates: how both sides prove who they are
 
-In one line: an interface certificate is an application's identity card — it lets CTM know *which* registered client is calling, before any key operation is allowed.
+In one line: an **interface certificate** is CTM's own server certificate for one interface (web, KMIP, NAE) — it proves to clients that they reached the real CTM. A **client certificate** is the application's identity card — it lets CTM know *which* registered client is calling, before any key operation is allowed. The two are different objects, configured in different places; confusing them sends you to the wrong settings page.
 
 ### What interface certificates are
 
-When an application, database agent or backup server connects to CTM, CTM must answer one question before anything else: **who is this?** A password typed by a person does not fit machine-to-machine calls at 02:00. Instead, each registered client holds a **certificate** — a signed statement binding a client identity to a public key — plus the matching private key, which never leaves the client host. CTM's interfaces that serve clients (KMIP, NAE-XML, and the web/REST interface for registered API clients — verify current per interface) can require these certificates. They are called interface certificates because they authenticate clients *to an interface*: the certificate a backup server presents to the KMIP interface, the certificate an application presents to NAE-XML, and the server certificate CTM itself presents so clients know they reached the real CTM.
+When an application, database agent or backup server connects to CTM, CTM must answer one question before anything else: **who is this?** A password typed by a person does not fit machine-to-machine calls at 02:00. Instead, each registered client holds a **certificate** — a signed statement binding a client identity to a public key — plus the matching private key, which never leaves the client host. CTM's interfaces that serve clients (KMIP, NAE-XML, and the web/REST interface for registered API clients — verify current per interface) can require these certificates. In CTM's Admin → Interfaces settings, each interface has its **own server certificate** (the interface certificate, downloadable from the interface page), a set of trusted external CAs for client certificates, and a **mode** deciding whether a client certificate and/or password is required (mode names such as `tls-cert-pw-opt` — TLS with client-certificate verification, username taken from the certificate, password optional — verify current). The certificate a backup server presents to the KMIP interface is its *client* certificate; the certificate CTM presents back is the *interface* certificate. Registration tokens for auto-registration are a third, separate mechanism (§6).
 
 ### Why mutual TLS: both sides prove identity
 
@@ -259,9 +261,9 @@ Ordinary TLS (the padlock in a browser) proves one direction: the server proves 
 
 1. **The application connects** to CTM's KMIP interface on port 5696 and says hello, offering the TLS versions and cipher suites it supports.
 2. **CTM presents its server certificate.** The application checks it: signed by a CA it trusts, name matches, not expired. This proves the application reached the real CTM, not an impostor.
-3. **CTM asks for the client's certificate.** The application presents its interface certificate — its identity card.
+3. **CTM asks for the client's certificate.** The application presents its client certificate — its identity card.
 4. **The application proves it holds the private key.** It signs a handshake value with its private key. Anyone can copy a certificate (it is public); only the real client can produce this signature. The private key itself is never sent.
-5. **CTM checks the certificate:** signed by a CA CTM trusts (its local CA or a configured external CA), not expired, not revoked — and, since CTM 2.2.0, matching a **registered client** (§6). A valid certificate for an unregistered client still gets no key operations.
+5. **CTM checks the certificate:** signed by a CA the interface trusts (its local CA or a configured external trusted CA), not expired, not revoked — and, for KMIP clients, matching a **registered client** (§6). A valid certificate for an unregistered KMIP client still gets no key operations.
 6. **Both sides derive session keys** and the KMIP conversation begins, encrypted, with every operation attributable to that named client identity in CTM's records (§11).
 
 Notice what the certificate does and does not do. It authenticates the *client identity* — "this connection is `SRV-BACKUP01`'s backup service." What that identity may then do — which keys, which operations — is decided by registration, groups and key policy (§6, §7). Identity first, authorisation second.
@@ -331,9 +333,9 @@ Meridian Pay's Oracle TDE master key is one CTM object, `meridian-tde-master`, i
 | State | Active | Pre-active, deactivated or compromised states are deliberate transitions, not accidents (verify current state names) |
 | Permitted clients | Registered Oracle database hosts only | No other registered client may request this key |
 
-Two choices matter most. **Wrap/unwrap only**: a TDE master key's job is protecting DEKs, so the mask grants exactly that — a stolen database-host credential cannot turn it into a general encryption oracle. **`exportable=false`**: the key never needs to leave CTM (databases ask CTM to unwrap DEKs), so export is denied outright.
+Two choices matter most. **Wrap/unwrap only**: a TDE master key's job is protecting DEKs, so the mask grants exactly that — a stolen database-host credential cannot turn it into a general encryption oracle. **`unexportable=true`**: the key never needs to leave CTM (databases ask CTM to unwrap DEKs), so export is denied outright.
 
-> **SOC angle:** flipping `exportable` from `false` to `true` on `meridian-tde-master` is detection D2 territory (guide 04): a rare, high-signal attribute change that prepares a key for removal. Alert on the change itself, not only on a later export — by the time material leaves, the preparation event is the earlier and cleaner signal.
+> **SOC angle:** flipping `unexportable` from `true` to `false` on `meridian-tde-master` (whether CTM permits that change on an existing key is itself verify-current — either way, the attempt and any policy change that enables it are the signal) is detection D2 territory (guide 04): a rare, high-signal attribute change that prepares a key for removal. Alert on the change itself, not only on a later export — by the time material leaves, the preparation event is the earlier and cleaner signal.
 
 > **Common misconception:** "Policy is set once." Policies drift — roles change, exceptions become permanent. The SOC value is in the *changes*: a policy-diff feed beats a snapshot (guide 04).
 
@@ -343,7 +345,7 @@ In one line: KMIP is the open standard protocol by which clients ask a key manag
 
 ### The standard
 
-KMIP is an OASIS standard for client–server key management. Its value is interoperability: any KMIP-speaking array, hypervisor or backup product can use any KMIP server. CTM documents its supported objects/operations against KMIP specification 1.4 (verify current).
+KMIP is an OASIS standard for client–server key management. Its value is interoperability: any KMIP-speaking array, hypervisor or backup product can use any KMIP server. CTM documents its supported objects/operations against the KMIP specification (1.4 is the documented baseline in the material this guide draws on; supported version range verify current). The operations an analyst will meet in logs include Create, Register (import of externally generated material), Get, Get Attributes, Locate, Activate, Re-key, Modify/Set Attribute, Revoke and Destroy. Two deserve emphasis: **Register** is how outside material enters custody, and **Modify/Set Attribute** is how a KMIP-driven exportability or usage-mask change appears in the record — directly relevant to detection D2 (guide 04).
 
 ### Transport and authentication
 
@@ -444,10 +446,11 @@ Request:
 ```json
 {
   "name": "meridian-app-dek",
-  "algorithm": "AES",
+  "algorithm": "aes",
   "size": 256,
-  "exportable": false,
-  "usageMask": ["ENCRYPT", "DECRYPT"]
+  "unexportable": true,
+  "undeletable": false,
+  "usageMask": 12
 }
 ```
 Response (abridged):
@@ -458,11 +461,11 @@ Response (abridged):
   "algorithm": "AES",
   "size": 256,
   "state": "active",
-  "exportable": false,
+  "unexportable": true,
   "version": 1
 }
 ```
-The response gives the key its permanent `id` and confirms the policy that was applied — `exportable: false` is the attribute from §5 doing its work.
+The response gives the key its permanent `id` and confirms the policy that was applied — `unexportable: true` is the attribute from §5 doing its work. Field notes (verify current per endpoint): CTM uses `unexportable`/`undeletable` booleans, not `exportable`; `usageMask` is an integer KMIP bitmask (4 = Encrypt, 8 = Decrypt, so 12 = both), not an array of strings; request algorithm values are lowercase (`aes`) even where a response echoes `AES`; list responses carry items under `resources`.
 
 **2. List keys** — `GET /api/v1/vault/keys2/` (verify current)
 
@@ -480,7 +483,7 @@ Response (abridged):
 ```
 This is the inventory question from "Why CipherTrust Manager" answered in one call — and note `meridian-tde-master` at version 2, the rotation from §5 made visible.
 
-**3. Rotate a key** — `POST /api/v1/vault/keys2/{id}/rekey` (verify current endpoint and semantics)
+**3. Rotate a key (create a new version)** — new material versions are created through the key's versions sub-resource (e.g. `POST /api/v1/vault/keys2/{id}/versions` — verify current endpoint and semantics; there is no `/rekey` call in the documented shape this guide follows)
 
 Request:
 ```json
@@ -497,16 +500,16 @@ Response (abridged):
   "state": "active"
 }
 ```
-Rotation creates a new version under the same name (§5): new wraps use version 3, older versions become decrypt-only until their backups age out. The API call is one line of automation; the *consequences* are the versioning discipline of §5.
+For keys applications consume through REST or KMIP, rotation creates a new version under the same name (§5): new wraps use version 3, older versions become decrypt-only until their backups age out. The API call is one line of automation; the *consequences* are the versioning discipline of §5. Database TDE master keys are the exception — the database initiates that rekey and it produces a new key object, not a version bump (see "Rotating the Oracle TDE master key" below).
 
-**4. Get key usage / audit records** — records query (verify current endpoint, e.g. under `/api/v1/records/`)
+**4. Get key usage / audit records** — audit records query (e.g. under `/api/v1/audit/records` — verify current endpoint and filters; list responses use `resources`)
 
 Request: `GET` with filters for the key and time window (verify current filter names).
 
 Response (abridged):
 ```json
 {
-  "records": [
+  "resources": [
     {
       "time": "2026-12-09T02:00:11Z",
       "actor": "backup-client-srv-backup01",
@@ -599,7 +602,7 @@ Meridian Pay's SQL Server instance holds cardholder data under TDE, with its mas
 
 Meridian Pay's payment application must store a card number for repeat billing without keeping the number itself in its database.
 
-1. **Tokenize.** The application sends the card number `4111-1111-1111-1111` (a well-known test number, never a real card) to the tokenization service over its authenticated channel. The service stores the number in its vault, encrypted under CTM-managed keys, and returns a **token** of the same shape — for example `4111-1111-1111-4820` (illustrative format — verify current format-preserving options). Same length, same format, different value: existing database columns and downstream formats keep working, which is what *format preservation* buys.
+1. **Tokenize.** The application sends the card number `4111-1111-1111-1111` (a well-known test number, never a real card) to the tokenization service over its authenticated channel. The service stores the number in its vault, encrypted under CTM-managed keys, and returns a **token** of the same shape — for example `4111-1187-3302-1111` (illustrative format — verify current format-preserving options): the BIN (first six) and last four digits are preserved so existing displays and lookups keep working, and the middle digits are randomised. A token that preserved the first twelve digits would expose far more than truncation practice allows. Same length, same format, different value: existing database columns and downstream formats keep working, which is what *format preservation* buys. Many schemes also make tokens deliberately fail the Luhn check so they can never be mistaken for real card numbers (format options verify current).
 2. **Store the token.** The application database now holds only the token. A stolen database dump yields tokens, not card numbers; tokens are useless outside Meridian Pay's vault.
 3. **Detokenize, only when needed.** At billing time, an authorised service presents the token; the tokenization service checks the caller's identity and policy, looks the token up in the vault, and returns the original number for that one transaction.
 4. **The audit record is the control.** Each detokenize writes a record in substance: *time, calling identity, token reference, result* (fields are placeholders — verify current). Tokenization is high-volume and boring; **detokenization is the event the SOC watches** — a service that suddenly detokenizes thousands of tokens, or detokenizes outside billing windows, is converting stored tokens back into card data at scale.
@@ -636,7 +639,7 @@ Clusters replicate configuration and key data so clients can use any node, for a
 
 Meridian Pay runs a two-node CTM cluster, one node per site (§3); clients can reach either node (verify current failover behaviour).
 
-**Moment 1 — a key created on node A appears on node B.** an administrator creates a backup key via node A; replication carries the object — identifier, attributes, policy — to node B, where `Locate` finds it and `Get Attributes` shows the same key with `exportable=false` intact (metadata confirmed without retrieving material — §8). One logical manager, two doors. Mistakes replicate too: a wrong attribute set on A is faithfully held by B.
+**Moment 1 — a key created on node A appears on node B.** an administrator creates a backup key via node A; replication carries the object — identifier, attributes, policy — to node B, where `Locate` finds it and `Get Attributes` shows the same key with `unexportable=true` intact (metadata confirmed without retrieving material — §8). One logical manager, two doors. Mistakes replicate too: a wrong attribute set on A is faithfully held by B.
 
 **Moment 2 — node A goes down** mid-backup. `SRV-BACKUP01`'s KMIP connection to A fails; it reconnects to B with the same certificate and continues against the same keys — nothing re-created or reconfigured. Records show a connection failure on A, then normal operations on B: an availability event, not a key event.
 
@@ -650,7 +653,7 @@ Meridian Pay runs a two-node CTM cluster, one node per site (§3); clients can r
 
 In one line: CTM records who did what to which key, and can forward those records to your SIEM — if you configure it, and keep it configured.
 
-CTM distinguishes **audit records** (auditable events, JSON-based), **server records** (CTM's own operations) and **client records** (uploaded from clients such as CTE) (verify current). Records are queryable via GUI/REST/CLI, scoped by domain permissions (verify current). Local retention needs care, because two different stores are involved. The **240-hour default applies to the internal Loki record store specifically** (verify current). Local database audit logging behaves differently — trimmed at 10 million records, and deprecated/disabled-by-default in current releases (verify current). Applying "240 hours" to the wrong store mis-sizes SIEM forwarding and misjudges how far back a local investigation can reach. Either way, local records are not cluster-replicated: forward them.
+CTM distinguishes **audit records** (auditable events, JSON-based), **server records** (CTM's own operations) and **client records** (uploaded from clients such as CTE) (verify current). Records are queryable via GUI/REST/CLI, scoped by domain permissions (verify current). Local retention needs care: CTM keeps its own records only briefly (an internal record store with a short default retention, and a separate local database audit log — exact defaults verify current, and applying one store's number to the other mis-sizes SIEM forwarding). Either way, local records are not cluster-replicated: forward everything to the SIEM. That copy is what counts.
 
 **Log forwarding** supports Elasticsearch, Loki and syslog destinations (verify current transports/formats). Forward from every node over a reliable transport, and monitor the forwarder configuration itself: disabling forwarding blinds the SOC and must alarm (guide 04, D3).
 
@@ -682,12 +685,12 @@ Licence expiry is a dated availability risk: monitor it like certificate expiry.
 ## Key takeaways
 
 - Key manager and HSM are complementary: CTM gives inventory, policy, lifecycle and audit; the HSM gives non-extractable use and the root of trust.
-- CTM: clustered nodes (physical/virtual/cloud/Community Edition; Meridian Pay: two nodes, one per site) via five interfaces — web (80/443; GUI, REST and `ksctl`), SSH (22), NAE-XML (9000), KMIP (5696), SNMP (161) (verify current).
+- CTM: clustered nodes (physical/virtual/cloud/Community Edition; Meridian Pay: two nodes, one per site) via five interfaces — web (443, with 80 redirecting to it; GUI, REST and `ksctl`), SSH (22), NAE-XML (9000), KMIP (5696), SNMP (161) (verify current).
 - Security is decided by object attributes — usage mask, exportability, owner, state — and who can change them. Monitor changes.
 - Identity is three-layered: users/groups, domains, certificate-based client registration (mandatory since 2.2.0, verify current); Key Users + Client Admins gate administration (verify current).
 - KMIP (port 5696, mTLS, TLS 1.2+ recommended, verify current) is the client protocol; PKCS#11 is the HSM API. In KMIP records, `Get` retrieves material and `Get Attributes` retrieves metadata — different events, different severities.
 - The REST API (`/api/v1`, Bearer JWT after login — verify current) is how developers and automation manage keys; KMIP serves appliances; PKCS#11 serves high-rate HSM operations.
-- Interface certificates authenticate every client before any key operation; expiry is a dated risk — alert at 30 and 7 days, with a named owner per certificate.
+- Interface (server) certificates prove CTM to its clients; client certificates authenticate every client before any key operation. Expiry on either side is a dated risk — alert at 30 and 7 days, with a named owner per certificate.
 - Backup keys are never stored at rest on the backup host, but a DEK is present in host memory during each job — incident triage always compares the incident window against the job schedule.
 - Connectors carry keys to data: CTE, CCKM (BYOK/HYOK), database TDE, app protection/tokenization, secrets, discovery.
 - Clustering = availability; backup = recoverability; the backup key is a root-key-grade secret.
@@ -709,7 +712,7 @@ Licence expiry is a dated availability risk: monitor it like certificate expiry.
 
 1. **"Key manager vs HSM — both?"** HSM: non-extractable operations in hardware. Manager: inventory, policy, rotation, audit at scale. Anchor the manager in the HSM for both.
 2. **"PKCS#11 vs KMIP?"** PKCS#11: local API to a token, keys stay put. KMIP: network protocol to a manager, lifecycle + policy-controlled retrieval over mTLS/5696.
-3. **"Rotate a TDE master key without downtime?"** New version, background re-wrap of data keys, old version decrypt-only until done, then deactivate.
+3. **"Rotate a TDE master key without downtime?"** The database initiates the rekey, creating a new master-key object externally; DEKs are re-wrapped, the old key stays decrypt-only for backups, then deactivates on retention.
 4. **"KMIP client certificate stolen?"** Revoke that registration/certificate, review its Get/Locate activity, rotate keys it could reach, check for policy/exportability changes. Per-client registration enables single-client revocation.
 5. **"Worst CTM failure mode?"** Lost backup key, destroyed key with live data, quorum loss mid-incident — all prevented by process (dual-control backup keys, quorum on destroy, cluster drills), not the appliance alone.
 

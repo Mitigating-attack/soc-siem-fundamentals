@@ -68,7 +68,7 @@
 ### F4. Database won't open after restart (TDE master key unreachable)
 
 - **Symptom:** Oracle or SQL Server fails to open an encrypted database after a restart, reporting it cannot access the external master key.
-  - *Example errors (illustrative):* on the Oracle path — PKCS#11 `CKR_USER_NOT_LOGGED_IN` (standard code: operation needs a logged-in session) and key-agent/PKCS#11 client errors; on the SQL Server path — EKM provider errors reporting it cannot access the TDE protector (wording verify current); database-side 'cannot access master key' wording (verify current). **Not** KMIP result reasons: neither database path speaks KMIP to the key manager (Oracle uses PKCS#11/key-agent, SQL Server uses its EKM provider), so KMIP strings such as `Authentication Not Successful` will never appear in a TDE incident — reserve them for KMIP clients (backup, storage).
+  - *Example errors (illustrative):* on the Oracle path — PKCS#11 `CKR_USER_NOT_LOGGED_IN` (standard code: operation needs a logged-in session) and key-agent/PKCS#11 client errors; on the SQL Server path — EKM provider errors reporting it cannot access the TDE protector (wording verify current); database-side 'cannot access master key' wording (verify current). **Not** KMIP result reasons: neither database path speaks KMIP to the key manager (Oracle uses PKCS#11/key-agent, SQL Server uses its EKM provider — both CADP/NAE-based, reaching CTM's NAE interface on port 9000, verify current; test that port first in a TDE connectivity failure), so KMIP strings such as `Authentication Not Successful` will never appear in a TDE incident — reserve them for KMIP clients (backup, storage).
 - **Likely causes:** F1 (key manager/HSM unreachable from the database host); F3 (database service account lost key-use rights); expired client certificate on the database host; key-manager cluster unavailable; wrong key version referenced after rotation.
 - **Confirm:** diagnostic order from the DB host **over the path that database actually uses** (PKCS#11/key-agent for Oracle, EKM provider for SQL Server): reachability of that path, TLS/certificate, test key-use as the service account, then key state/version. Testing the KMIP port during a TDE failure tests a door the database never knocks on.
 - **Fix:** restore the failing layer (re-grant under emergency change if authorisation drifted; correct the key-version reference if wrong). No fallback to local keystores without a recorded risk decision.
@@ -265,7 +265,7 @@ Model answer: A logical HSM inside the device, with its own keys, roles and poli
 *What the interviewer is really testing:* multi-tenancy and least-privilege design.
 
 **Q16. What makes a key "non-extractable", and why monitor extractability changes?**
-Model answer: Key policy forbids plaintext export; use stays inside the boundary (or strict wrapping). Changing that attribute prepares key theft, so it is a high-value detection (D2) — earlier warning than the export itself.
+Model answer: A non-extractable key cannot be wrapped out at all — `C_WrapKey` must fail; use stays inside the boundary. HSM-to-HSM cloning inside a domain is a separate mechanism, controlled by partition policy. The theft-preparation signals are therefore policy changes, new extractable keys, and wrap attempts — a high-value detection (D2), and an earlier warning than any export itself.
 *What the interviewer is really testing:* detection thinking applied to key attributes.
 
 **Q17. HA group versus backup — again, but for HSMs specifically?**
@@ -273,7 +273,7 @@ Model answer: HA clones partitions across HSMs for failover, replicating live st
 *What the interviewer is really testing:* the most common HSM misconception, in product terms.
 
 **Q18. How do applications authenticate to an HSM or key manager?**
-Model answer: A registered client identity with a mutual-TLS certificate, plus partition role credentials (password or quorum, by variant — verify current). Authorisation then scopes which keys/operations that identity may use. Registration is mandatory in current releases.
+Model answer: A registered client identity with a mutual-TLS certificate, plus partition role credentials (password or quorum, by variant — verify current). Authorisation then scopes which keys/operations that identity may use. Registration with a certificate is mandatory for KMIP clients (and agent families such as CTE) in current releases; NAE follows its interface mode, and REST callers are users/service accounts (scope verify current).
 *What the interviewer is really testing:* authentication versus authorisation separation.
 
 **Q19. What's in a key-ceremony evidence pack?**
@@ -291,7 +291,7 @@ Model answer: From the audit log: source, role, timing; is the source a register
 *What the interviewer is really testing:* D1/F6 triage under pressure, without skipping the attack hypothesis.
 
 **Q22. How do you rotate a TDE master key without downtime?**
-Model answer: (1) Generate the new master-key version in the key manager/HSM and confirm it is replicated and backed up. (2) Point the database at the new version and re-wrap the database's DEKs under it — a metadata operation on the wrapped keys; the data pages are not re-encrypted. (3) Verify: restart a non-production copy (or schedule the production restart test) and confirm the database opens and queries decrypt. (4) Retain the old version in decrypt-only state until nothing references it — old backups may still need it. (5) Retire and eventually destroy the old version on the retention schedule. Data is untouched, so databases keep running; rehearse in shadow first. This rotates custody — re-keying DEKs is the heavier operation for suspected compromise.
+Model answer: (1) The database runs the rekey — Oracle `ADMINISTER KEY MANAGEMENT SET KEY`, SQL Server a new EKM asymmetric key plus `ALTER DATABASE ENCRYPTION KEY` — which creates a **new master-key object** in the external key manager (not a manager-side version bump; connector surfacing verify current). Confirm it is replicated and backed up. (2) The database re-wraps its DEKs under the new key — a metadata operation on the wrapped keys; the data pages are not re-encrypted. (3) Verify: restart a non-production copy (or schedule the production restart test) and confirm the database opens and queries decrypt. (4) Retain the old key in decrypt-only state until nothing references it — old backups may still need it. (5) Retire and eventually destroy the old key on the retention schedule. Data is untouched, so databases keep running; rehearse in shadow first. Watch the manager's records for the new-key creation and unwrap events. This rotates custody — re-keying DEKs is the heavier operation for suspected compromise.
 *What the interviewer is really testing:* re-wrap versus re-key, applied.
 
 **Q23. Ransomware encrypts your backup server. What do you ask the key team?**
