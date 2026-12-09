@@ -115,8 +115,8 @@ Base attributes also include `eventId`, `eventType`, `eventName`, `eventSeverity
 ```text
 eventType       = Win-Security-4625   (verify current string)
 user            = svc-backup
-srcIpAddr       = 203.0.113.44
-hostName        = FS-01
+srcIpAddr       = 203.0.113.9
+hostName        = SRV-BACKUP01
 logonType       = 3                   (network logon)
 phRecvTime      = <ingest epoch>
 phCustId        = 1
@@ -203,7 +203,7 @@ The three worked examples are the section's shared use cases. Each gives a preci
 
 **Why the group-by is the rule:** it forces burst and success to be the same actor against the same account. Drop `srcIpAddr` for the distributed variant (many sources, one account) as a second, higher-threshold rule.
 
-**Sample events:** ten `Win-Security-4625`, `user=svc-backup`, `srcIpAddr=203.0.113.44`, `hostName=FS-01`, 02:10–02:13; then one `Win-Security-4624`, same user/source, 02:14, logon type 3. **Expected incident:** "Brute force followed by successful logon — svc-backup from 203.0.113.44", High, target FS-01, triggering events attached.
+**Sample events:** fourteen `Win-Security-4625`, `user=svc-backup`, `srcIpAddr=203.0.113.9`, `hostName=SRV-BACKUP01`, 02:10–02:13; then one `Win-Security-4624`, same user/source, 02:13, logon type 3. **Expected incident:** "Brute force followed by successful logon — svc-backup from 203.0.113.9", High, target SRV-BACKUP01, triggering events attached.
 
 **False positives:** stale credentials, expired service-account passwords, NAT/VPN egress. **Tuning:** exception/higher threshold for service accounts; require logon type 3/10; lower severity for known egress, raise for external; lower threshold for privileged accounts.
 
@@ -218,7 +218,7 @@ The three worked examples are the section's shared use cases. Each gives a preci
 - **A (single-event):** filter `eventType IN (process-creation group)` (Windows 4688 or Sysmon 1 as parsed — *verify current strings*); command-line attribute matches regex (case-insensitive) `(vssadmin(\.exe)?\s+delete\s+shadows|vssadmin(\.exe)?\s+resize\s+shadowstorage|wmic(\.exe)?\s+.*shadowcopy\s+delete|wbadmin(\.exe)?\s+delete\s+(catalog|backup)|bcdedit(\.exe)?.*recoveryenabled\s+no)`; group by `hostName`, `user`; `COUNT >= 1`; window 5m.
 - **Incident:** Critical; copy host, user, process and full command line; attach response (§11) only after the allowlist is proven.
 
-**Sample event:** process creation on FS-01, `user=svc-backup`, parent `cmd.exe`, command line `vssadmin.exe delete shadows /all /quiet`, 02:19. **Expected incident:** "Shadow copy deletion — FS-01", Critical.
+**Sample event:** process creation on SRV-BACKUP01, `user=svc-backup`, parent `cmd.exe`, command line `vssadmin.exe delete shadows /all /quiet`, 02:17. **Expected incident:** "Shadow copy deletion — SRV-BACKUP01", Critical.
 
 **False positives:** backup software rotating snapshots. Allowlist by **signed parent process + service account + host role**, never command string alone. **Tuning:** CMDB device-group exception for the backup agent; pair with a host-isolation runbook — this rule's value is minutes.
 
@@ -233,7 +233,7 @@ The three worked examples are the section's shared use cases. Each gives a preci
 - **A:** filter `eventType IN (network-connection / firewall-allow group)` or traffic-flow events; `destIpAddr IN watch list TI-Malware-IPs`; group by source host, `destIpAddr`; `COUNT >= 1`; window 5m.
 - **Incident:** High (Critical on CMDB-critical hosts); copy host, destination IP/port, feed source/confidence where carried.
 
-**Sample event:** FortiGate allow, FS-01 (10.4.7.21) → 198.51.100.77:443, 02:21; the IP is in `TI-Malware-IPs` from FortiGuard IOC. **Expected incident:** "Connection to known-bad IP 198.51.100.77 — FS-01", flow events attached.
+**Sample event:** FortiGate allow, SRV-BACKUP01 (10.0.5.23) → 203.0.113.66:443, 02:19; the IP is in `TI-Malware-IPs` from FortiGuard IOC. **Expected incident:** "Connection to known-bad IP 203.0.113.66 — SRV-BACKUP01", flow events attached.
 
 **False positives:** stale indicators, shared CDN/cloud IPs. **Tuning:** confidence-tier and expire entries (§7); exception for scanner egress; variant counting distinct hosts per bad IP (many → feed error; one repeatedly → C2); retrohunt on new indicators.
 
@@ -283,7 +283,7 @@ Hunting happens in **Analytics**: attribute/eventType filters, time ranges, grou
 
 Three hunts mapped to this guide's detections:
 
-1. **"Who else did the attacker touch?"** Filter `srcIpAddr = 203.0.113.44`, 7 days, all eventTypes; group by `user`, `hostName`. Scopes U1. Then pivot: same `user`, all sources — did svc-backup appear from anywhere else?
+1. **"Who else did the attacker touch?"** Filter `srcIpAddr = 203.0.113.9`, 7 days, all eventTypes; group by `user`, `hostName`. Scopes U1. Then pivot: same `user`, all sources — did svc-backup appear from anywhere else?
 2. **"Ransomware precursors this week."** Process-creation eventTypes; command line contains `vssadmin` OR `shadowcopy` OR `wbadmin delete`; group by `hostName`, `user`. U2 as a hunt — run it *before* enabling U2 to find your backup software's footprint and build the allowlist from evidence.
 3. **"Rare external destinations."** Flow/firewall-allow events, external destination; group by `destIpAddr` with distinct-host count = 1 and ≥20 connections/24h; sort by bytes out. Rare + repeated + one host is the beaconing shape; cross-check survivors against watch lists and CMDB business services.
 
@@ -319,17 +319,17 @@ Standing principle: **automate enrichment fully, containment conditionally, irre
 
 **"Night Shift"** (shared across this section): 02:10, external brute force against `svc-backup` → success → LSASS access → `vssadmin delete shadows` → TI-listed IP. In FortiSIEM it arrives as an incident cluster.
 
-**02:14 — U1 fires.** Incident Explorer: "Brute force followed by successful logon — svc-backup from 203.0.113.44", High, target FS-01. Triggering events: ten `Win-Security-4625` (02:10–02:13), one `Win-Security-4624` (02:14, type 3). The incident header carries CMDB context: FS-01 is a Windows file server, criticality High, business service "File & Print". Temperature changes immediately — a service account that should never log on from the internet just did, on a tier-1 host.
+**02:14 — U1 fires.** Incident Explorer: "Brute force followed by successful logon — svc-backup from 203.0.113.9", High, target SRV-BACKUP01. Triggering events: fourteen `Win-Security-4625` (02:10–02:13), one `Win-Security-4624` (02:13, type 3). The incident header carries CMDB context: SRV-BACKUP01 is the Windows backup server, criticality High, business service "Backup". Temperature changes immediately — a service account that should never log on from the internet just did, on a tier-1 host.
 
-**First pivots.** `srcIpAddr = 203.0.113.44`, 7 days: only svc-backup, only FS-01 — targeted, not a spray. `user = svc-backup`: normal is a nightly internal backup job; tonight's external type-3 logon is a first. Then FS-01 since 02:14.
+**First pivots.** `srcIpAddr = 203.0.113.9`, 7 days: only svc-backup, only SRV-BACKUP01 — targeted, not a spray. `user = svc-backup`: normal is a nightly internal backup job; tonight's external type-3 logon is a first. Then SRV-BACKUP01 since 02:14.
 
-**02:17 — LSASS incident.** The host pivot answers: process access against `lsass.exe` by an unsigned binary in a temp folder (pack Rule 6). Second incident, Critical. The analyst groups both into a case ("FS-01 possible compromise") and pages on-call — credential dumping after a brute-forced service account is confirmed-compromise pattern until proven otherwise.
+**02:16 — LSASS incident.** The host pivot answers: process access against `lsass.exe` by an unsigned binary in a temp folder (pack Rule 6). Second incident, Critical. The analyst groups both into a case ("SRV-BACKUP01 possible compromise") and pages on-call — credential dumping after a brute-forced service account is confirmed-compromise pattern until proven otherwise.
 
-**02:19 — U2 fires.** "Shadow copy deletion — FS-01", Critical, `vssadmin.exe delete shadows /all /quiet`, parent `cmd.exe`. The policy proposes isolation; the analyst approves. FortiEDR/Fabric isolates FS-01 (management channel retained); the FortiGate blocks 203.0.113.44. `svc-backup` is disabled in AD and its sessions revoked — tonight's backup failure is an acceptable cost.
+**02:17 — U2 fires.** "Shadow copy deletion — SRV-BACKUP01", Critical, `vssadmin.exe delete shadows /all /quiet`, parent `cmd.exe`. The policy proposes isolation; the analyst approves. FortiEDR/Fabric isolates SRV-BACKUP01 (management channel retained); the FortiGate blocks 203.0.113.9. `svc-backup` is disabled in AD and its sessions revoked — tonight's backup failure is an acceptable cost.
 
-**02:21 — U3 fires.** The outbound connection beat isolation. Scoping (`destIpAddr = 198.51.100.77`, 30 days): only FS-01, only tonight; flows show the TI connection plus small DNS queries, no large transfer. Still, the host is rebuilt — LSASS access makes every credential that touched it suspect.
+**02:19 — U3 fires.** The outbound connection beat isolation. Scoping (`destIpAddr = 203.0.113.66`, 30 days): only SRV-BACKUP01, only tonight; flows show the TI connection plus small DNS queries, no large transfer. Still, the host is rebuilt — LSASS access makes every credential that touched it suspect.
 
-**Eradication & closure.** FS-01 stays isolated for imaging; `svc-backup` and all cached credentials rotate; DCs checked for svc-backup logons elsewhere (none — one host, minutes, not the domain). The backup service moves to a new account restricted to network logon from the backup server only, and U1 gains a CMDB-aware variant: any network logon by a backup-service account from a non-backup host is Critical on first occurrence. Incidents close manually as True Positive; the case closes after the rebuilt FS-01 returns with healthy agents and a clean week. Lessons: service accounts need logon restrictions; the LSASS allowlist worked; the TI feed earned its keep.
+**Eradication & closure.** SRV-BACKUP01 stays isolated for imaging; `svc-backup` and all cached credentials rotate; DCs checked for svc-backup logons elsewhere (none — one host, minutes, not the domain). The backup service moves to a new account restricted to network logon from the backup server only, and U1 gains a CMDB-aware variant: any network logon by a backup-service account from a non-backup host is Critical on first occurrence. Incidents close manually as True Positive; the case closes after the rebuilt SRV-BACKUP01 returns with healthy agents and a clean week. Lessons: service accounts need logon restrictions; the LSASS allowlist worked; the TI feed earned its keep.
 
 ## 13. Implementation roadmap
 

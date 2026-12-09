@@ -179,7 +179,7 @@ Line by line:
 **Sample input** (one failure line; the fixture repeats it ten times, then a success — full lines in `tests/wazuh/u1-windows-brute-force.log`):
 
 ```json
-{"win":{"system":{"eventID":"4625","channel":"Security","computer":"WIN-SRV01"},"eventdata":{"targetUserName":"svc-backup","ipAddress":"203.0.113.9","logonType":"10","status":"0xc000006a"}}}
+{"win":{"system":{"eventID":"4625","channel":"Security","computer":"SRV-BACKUP01"},"eventdata":{"targetUserName":"svc-backup","ipAddress":"203.0.113.9","logonType":"10","status":"0xc000006a"}}}
 ```
 
 **Expected alert:** failures 1–9 → rule 100101 (level 5); 10th failure → rule 100102 (level 10); the 4624 success → rule 100103 (level 14, "Brute-force logon succeeded: svc-backup from 203.0.113.9").
@@ -231,7 +231,7 @@ Stock anchors: **61600** classifies informational Sysmon events; children **6160
 **Sample input** (`tests/wazuh/u2-shadow-copy-deletion.log`):
 
 ```json
-{"win":{"system":{"eventID":"1","channel":"Microsoft-Windows-Sysmon/Operational","computer":"WIN-SRV01"},"eventdata":{"image":"C:\\Windows\\System32\\vssadmin.exe","commandLine":"vssadmin.exe Delete Shadows /all /quiet","user":"CORP\\svc-backup","parentImage":"C:\\Windows\\System32\\cmd.exe"}}}
+{"win":{"system":{"eventID":"1","channel":"Microsoft-Windows-Sysmon/Operational","computer":"SRV-BACKUP01"},"eventdata":{"image":"C:\\Windows\\System32\\vssadmin.exe","commandLine":"vssadmin.exe Delete Shadows /all /quiet","user":"CORP\\svc-backup","parentImage":"C:\\Windows\\System32\\cmd.exe"}}}
 ```
 
 **Expected alert:** rule 100201, level 14, "Shadow-copy deletion attempt: vssadmin.exe Delete Shadows /all /quiet", MITRE T1490.
@@ -336,7 +336,7 @@ Three hunts that pair with this guide's rules:
 
 ```text
 # H1 — Scope a brute-force success: everything level 10+ on the agent, ±2h around the alert
-agent.name: "WIN-SRV01" and rule.level >= 10
+agent.name: "SRV-BACKUP01" and rule.level >= 10
 
 # H2 — Password-spraying shape: one source failing against many accounts (aggregate targetUserName in the visualisation)
 rule.id: 60122 and data.win.eventdata.ipAddress: "203.0.113.9"
@@ -375,21 +375,21 @@ Beyond the agent, **integratord** pushes alerts to Slack/PagerDuty/VirusTotal/we
 
 ## 12. Worked investigation walkthrough
 
-**Scenario — "Night Shift".** 02:10. An external address brute-forces RDP/VPN authentication against the service account `svc-backup` on `WIN-SRV01`. At 02:13 a logon succeeds from a foreign IP. Minutes later LSASS is accessed, volume shadow copies are deleted, and the host opens an outbound connection to a threat-intel-listed IP. This is U1, the pack's LSASS rule, U2 and U3 firing in order. Here is the same incident worked in Wazuh's UI.
+**Scenario — "Night Shift".** 02:10. An external address (203.0.113.9) brute-forces RDP/VPN authentication against the service account `svc-backup` on `SRV-BACKUP01` — 14 failures by 02:13, when a logon succeeds. Minutes later LSASS is accessed, volume shadow copies are deleted, and the host opens an outbound connection to a threat-intel-listed IP. This is U1, the pack's LSASS rule, U2 and U3 firing in order. Here is the same incident worked in Wazuh's UI.
 
-**02:13 — the alert that matters.** Security events shows level-14 rule **100103**, "Brute-force logon succeeded: svc-backup from 203.0.113.9", above rule 100102 (level 10, tenth failure) and the 100101 failure run from 02:10. First move: filter to `agent.name: "WIN-SRV01"`, widen to ±2h — the agent is Wazuh's closest thing to an incident container, so the timeline is built around it. The webhook has already opened a TheHive case from the level-14 alert; the case is now the system of record. Attach the 100102/100101 alerts as observables.
+**02:14 — the alert that matters.** Security events shows level-14 rule **100103**, "Brute-force logon succeeded: svc-backup from 203.0.113.9" (success at 02:13), above rule 100102 (level 10, tenth failure) and the 100101 failure run from 02:10 (14 failures in all). First move: filter to `agent.name: "SRV-BACKUP01"`, widen to ±2h — the agent is Wazuh's closest thing to an incident container, so the timeline is built around it. The webhook has already opened a TheHive case from the level-14 alert; the case is now the system of record. Attach the 100102/100101 alerts as observables.
 
-**02:16 — pivots.** Pivot on `data.win.eventdata.targetUserName: "svc-backup"`: a 4672 special-privileges logon follows the success. Pivot on the user's processes (hunt H3, §9): `cmd.exe` spawns from the RDP session, then rule **100211** (level 12, Sysmon EID 10 LSASS access) fires at 02:17. Credential theft is now assumed: every credential that touched this host is in scope.
+**02:16 — pivots.** Pivot on `data.win.eventdata.targetUserName: "svc-backup"`: a 4672 special-privileges logon follows the success. Pivot on the user's processes (hunt H3, §9): `cmd.exe` spawns from the RDP session, then rule **100211** (level 12, Sysmon EID 10 LSASS access) fires at 02:16. Credential theft is now assumed: every credential that touched this host is in scope.
 
-**02:19 — impact.** Rule **100201** (level 14): `vssadmin.exe Delete Shadows /all /quiet` under `svc-backup`. FIM corroborates from a second telemetry family — a burst of syscheck modifications minutes later, who-data naming the process. Two independent families telling one story converts suspicion into declaration.
+**02:17 — impact.** Rule **100201** (level 14): `vssadmin.exe Delete Shadows /all /quiet` under `svc-backup`. FIM corroborates from a second telemetry family — a burst of syscheck modifications minutes later, who-data naming the process. Two independent families telling one story converts suspicion into declaration.
 
-**02:21 — egress.** Rule **100302** (level 12): outbound 10.0.5.23 → 203.0.113.66, TI-matched. Pivot on `data.dstip: "203.0.113.66"` estate-wide: only WIN-SRV01. Pivot on `svc-backup` logons without the agent filter: no second host — yet, which is why the hunt stays open after containment.
+**02:19 — egress.** Rule **100302** (level 12): outbound 10.0.5.23 → 203.0.113.66, TI-matched. Pivot on `data.dstip: "203.0.113.66"` estate-wide: only SRV-BACKUP01. Pivot on `svc-backup` logons without the agent filter: no second host — yet, which is why the hunt stays open after containment.
 
 **Scoping hunt.** Before containment: H1 (all level-10+ on the agent) plus a 7-day success-logon hunt for `svc-backup` from non-baseline sources (archives permitting). Record both queries in the case — a hunt you cannot re-run is an anecdote.
 
 **Containment** (Shuffle playbook; analyst approves two actions, defers one):
 
-1. **Block both IPs** — `firewall-drop` on WIN-SRV01 for 203.0.113.9 (stateful, 3600s, allowlist-checked) and a perimeter block for 203.0.113.66. The custom script parses `win.eventdata.ipAddress` from the alert JSON — the srcip gap (§11) is why it was written that way.
+1. **Block both IPs** — `firewall-drop` on SRV-BACKUP01 for 203.0.113.9 (stateful, 3600s, allowlist-checked) and a perimeter block for 203.0.113.66. The custom script parses `win.eventdata.ipAddress` from the alert JSON — the srcip gap (§11) is why it was written that way.
 2. **Disable `svc-backup`** — human-approved, not automated: it runs production backups, and the business accepts a missed cycle over a live intruder. AD reset/session revocation follows.
 3. **Host isolation** — deferred 15 minutes for volatile evidence capture, then isolated via firewall/EDR API (Wazuh has no one-click isolate); the case records who approved the delay.
 

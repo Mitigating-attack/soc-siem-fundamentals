@@ -42,7 +42,7 @@ docker exec -i <wazuh-manager-container> /var/ossec/bin/wazuh-logtest < u1-windo
 
 ### `u1-windows-brute-force.log` — Windows 4625 ×10, then 4624
 
-All lines: `svc-backup` from `203.0.113.9`, logon type 10, host `WIN-SRV01`.
+All lines: `svc-backup` from `203.0.113.9`, logon type 10, host `SRV-BACKUP01`.
 
 | Line(s) | Input | Expected rule | Level | Meaning |
 |---|---|---|---|---|

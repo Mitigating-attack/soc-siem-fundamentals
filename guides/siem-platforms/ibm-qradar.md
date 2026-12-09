@@ -150,7 +150,7 @@ The **Custom Rules Engine (CRE)** evaluates **event**, **flow**, **common** (bot
 
 Index on source IP because the attacker infrastructure is the pivot: one IP brute-forcing three accounts should be one offense, not three (§6).
 
-**Sample input:** twelve 4625-class events, `svc-backup` from `203.0.113.44` in 6 minutes, then one 4624-class success, same pair. **Expected offense:** one offense on `203.0.113.44` containing the success plus contributing failures, magnitude elevated by the sequence.
+**Sample input:** twelve 4625-class events, `svc-backup` from `203.0.113.9` in 4 minutes, then one 4624-class success, same pair. **Expected offense:** one offense on `203.0.113.9` containing the success plus contributing failures, magnitude elevated by the sequence.
 
 **AQL hunting version** (calibrate thresholds retrospectively; AQL has no JOIN across event sets — hence the sequence test in the rule):
 
@@ -191,7 +191,7 @@ Test against real payloads (quoted paths with spaces) before deploying; optimize
 
 **Step 3 — rule `Ransomware: Shadow Copy Deletion`:** test = block matches; response = offense **indexed on destination IP** (the host at risk; groups follow-on encryption behaviour), severity critical; add host to `Watchlist: Ransomware Suspects` (TTL 7d); notify; SOAR escalation (§11).
 
-**Sample input:** Sysmon 1, `svc-backup` on `SRV-FILE01`, `vssadmin.exe Delete Shadows /all /quiet`. **Expected offense:** one critical offense on the host IP, ready to chain with LSASS/U3 offenses (§12).
+**Sample input:** Sysmon 1, `svc-backup` on `SRV-BACKUP01`, `vssadmin.exe Delete Shadows /all /quiet`. **Expected offense:** one critical offense on the host IP, ready to chain with LSASS/U3 offenses (§12).
 
 **False positives:** backup/maintenance scripts, storage admins pre-patching, some installers. Tune via the guard block; consider a sequence variant requiring mass file modification within 30 minutes.
 
@@ -220,7 +220,7 @@ ORDER BY flows DESC
 LAST 7 DAYS
 ```
 
-**Sample input:** flow `10.20.4.17 → 198.51.100.23:443`, destination in set (added 3d ago, TTL 30d). **Expected offense:** one offense on `10.20.4.17`; repeat flows contribute, not re-page.
+**Sample input:** flow `10.0.5.23 → 203.0.113.66:443`, destination in set (added 3d ago, TTL 30d). **Expected offense:** one offense on `10.0.5.23`; repeat flows contribute, not re-page.
 
 **False positives:** shared-hosting/CDN IPs on lists, sinkholes, stale entries (TTL is the fix), research traffic. Tier feeds: high-confidence → offense; low-confidence → watchlist-only contribution.
 
@@ -302,7 +302,7 @@ ORDER BY users DESC LAST 24 HOURS
 -- H3 Everything a suspicious IP touched (scoping pivot)
 SELECT DATEFORMAT(starttime,'yyyy-MM-dd HH:mm') AS t, QIDNAME(qid) AS ev,
        LOGSOURCENAME(logsourceid) AS src, destinationip, username
-FROM events WHERE sourceip = '203.0.113.44'
+FROM events WHERE sourceip = '203.0.113.9'
 ORDER BY starttime DESC LAST 7 DAYS
 
 -- H4 Rare outbound ports (flows)
@@ -344,7 +344,7 @@ Sketch (U2): magnitude ≥ 8 escalates; playbook pulls host owner/criticality, c
 
 **Scenario (shared across all four guides).** 02:10 — brute force against `svc-backup`; success from a foreign IP; LSASS access; `vssadmin delete shadows`; outbound to a TI-listed IP. U1, LSASS, U2, U3 fire in order.
 
-**02:10–02:16 — U1 offense.** Indexed on `203.0.113.44`, magnitude 8 (sequence severity, credible WinCollect/IdP sources, privileged account on a file server). Events show 14 failures then success, destination `SRV-FILE01`; the hierarchy correctly labels the source remote, not VPN pool (§4).
+**02:14 — U1 offense.** Indexed on `203.0.113.9`, magnitude 8 (sequence severity, credible WinCollect/IdP sources, privileged account on the backup server). Events show 14 failures (02:10–02:13) then success at 02:13, destination `SRV-BACKUP01`; the hierarchy correctly labels the source remote, not VPN pool (§4).
 
 **Pivots.** `username = svc-backup` over 7 days (normally authenticates only from the backup server — tonight is the sole anomaly); H3 on the source IP:
 
@@ -356,18 +356,18 @@ ORDER BY starttime DESC LAST 7 DAYS
 
 Containment 1: disable/reset `svc-backup` via SOAR approval (§11) — a guessed service-account password is compromised until rotated everywhere.
 
-**02:19 — LSASS offense chains in.** Indexed on host `SRV-FILE01` (Sysmon 10-class, lsass target — rule pack Rule 6); chaining links it to U1 (shared host/user), magnitude rises. Scope process creations since 02:00:
+**02:16 — LSASS offense chains in.** Indexed on host `SRV-BACKUP01` (Sysmon 10-class, lsass target — rule pack Rule 6); chaining links it to U1 (shared host/user), magnitude rises. Scope process creations since 02:00:
 
 ```sql
 SELECT DATEFORMAT(starttime,'HH:mm:ss') AS t, username, ProcessCommandLine
 FROM events
-WHERE destinationip = '10.20.4.17' AND CATEGORYNAME(category) ILIKE '%process%'
+WHERE destinationip = '10.0.5.23' AND CATEGORYNAME(category) ILIKE '%process%'
 ORDER BY starttime ASC LAST 2 HOURS
 ```
 
-**02:23 — U2 fires.** `vssadmin.exe Delete Shadows /all /quiet` → critical host offense; host added to `Watchlist: Ransomware Suspects`; SOAR presents isolation approval. Containment 2: isolate `SRV-FILE01`; add `203.0.113.44` to `Blocklist: Perimeter` (TTL 30d) so perimeter enforcement and future contact offenses trigger from reference data (§7).
+**02:17 — U2 fires.** `vssadmin.exe Delete Shadows /all /quiet` → critical host offense; host added to `Watchlist: Ransomware Suspects`; SOAR presents isolation approval. Containment 2: isolate `SRV-BACKUP01`; add `203.0.113.9` to `Blocklist: Perimeter` (TTL 30d) so perimeter enforcement and future contact offenses trigger from reference data (§7).
 
-**02:31 — U3 confirms egress.** Flow to `198.51.100.23:443` matches `TI: Malicious IPs`. H6 shows 2.3 MB out pre-isolation — staging volume, not bulk exfiltration. Extend: H5 beaconing (30d), H7 estate-wide TI retro-check. No other host contacted the IP: blast radius one host, one account.
+**02:19 — U3 confirms egress.** Flow to `203.0.113.66:443` matches `TI: Malicious IPs`. H6 shows 2.3 MB out pre-isolation — staging volume, not bulk exfiltration. Extend: H5 beaconing (30d), H7 estate-wide TI retro-check. No other host contacted the IP: blast radius one host, one account.
 
 **Closure.** Offenses closed *confirmed incident — contained*, linked to the SOAR case; `svc-backup` rotated, over-privileged interactive logon removed; privileged-account U1 variant threshold lowered to 5; H8 scheduled weekly; tuning note on U1. Four offenses, one chained incident — the offense model earning its keep.
 

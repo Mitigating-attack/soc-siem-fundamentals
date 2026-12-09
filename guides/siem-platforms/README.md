@@ -2,7 +2,9 @@
 
 > One section, four platforms, one template. Each guide covers the same 15 headings — architecture, licensing, integration, parsing, detection language, correlation, threat intelligence, UEBA, hunting, dashboards, SOAR, a worked investigation, roadmap, pitfalls, migration — so you can open two guides side by side and compare the same topic in each. The same three detections (brute-force→success, shadow-copy deletion, TI IP match) are worked in all four dialects, and one shared incident ("Night Shift") is investigated in each tool. The detection is the idea; the query is just spelling.
 >
-> **Last verified: 2026-12.** ATT&CK mappings pin the version current at writing (technique IDs as in ATT&CK v16/v17-era numbering, e.g. T1098.007 — verify current). Cells and claims tagged † / (verify current) drift; check vendor docs.
+> **Last verified: 2026-12.** ATT&CK mappings pin **ATT&CK v20** (the version the Sigma pack uses — e.g. T1070.001 → T1685.005, T1562.001/.002 → T1685/T1685.001). Cells and claims tagged † / (verify current) drift; check vendor docs.
+>
+> **"Night Shift" — canonical facts (all four guides use these):** attacker 203.0.113.9 · target `SRV-BACKUP01` (backup server, internal 10.0.5.23) · 14 failed logons for `svc-backup` 02:10–02:13, success 02:13 · U1 detection 02:14 · LSASS access 02:16 · U2 shadow-copy deletion 02:17 · U3 TI egress 02:19 (TI domain resolving to 203.0.113.66). Platform sections may add tool-specific scoping detail, but these values do not change between guides.
 
 ## The guides
 
