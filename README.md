@@ -1,6 +1,7 @@
 # SOC & SIEM Fundamentals
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Sigma check](https://github.com/Mitigating-attack/soc-siem-fundamentals/actions/workflows/sigma-check.yml/badge.svg)](https://github.com/Mitigating-attack/soc-siem-fundamentals/actions/workflows/sigma-check.yml)
 [![Detection rules](https://img.shields.io/badge/detections-137_+_platform_impl-blue.svg)](RULES_INDEX.md)
 [![Sigma rules](https://img.shields.io/badge/sigma_rules-20-orange.svg)](sigma/)
 [![Latest release](https://img.shields.io/github/v/release/Mitigating-attack/soc-siem-fundamentals)](https://github.com/Mitigating-attack/soc-siem-fundamentals/releases)
