@@ -9,9 +9,9 @@ Slide decks that teach this repo's content, led by the [SIEM Platforms](../guide
 | # | Deck | Audience | Slides | PPTX | PDF | Status |
 |---|---|---|---|---|---|---|
 | 00 | **Four SIEMs, One Job**: SIEM Platforms Overview & Comparison | Everyone; start here | 20 | [PPTX](00-siem-platforms-overview.pptx) | [PDF](00-siem-platforms-overview.pdf) | ✅ Built (Batch A pilot) |
-| 01 | **Google SecOps**: UDM, YARA-L and Hunting Backwards | Analysts, detection engineers | 28 | — | — | Planned (Batch B) |
+| 01 | **Google SecOps**: UDM, YARA-L and Hunting Backwards | Analysts, detection engineers | 28 | [PPTX](01-google-secops.pptx) | [PDF](01-google-secops.pdf) | ✅ Built (Batch B) |
 | 02 | **Google SecOps SOAR**: Where Detections Become Work | SOC leads, tier-2/3, SOAR engineers | 24 | — | — | Planned (Batch D) |
-| 03 | **IBM QRadar (on-prem)**: Offenses, Building Blocks and AQL | QRadar operators, interviewees | 28 | — | — | Planned (Batch B) |
+| 03 | **IBM QRadar (on-prem)**: Offenses, Building Blocks and AQL | QRadar operators, interviewees | 28 | [PPTX](03-ibm-qradar.pptx) | [PDF](03-ibm-qradar.pdf) | ✅ Built (Batch B) |
 | 04 | **FortiSIEM**: A SIEM That Knows What Things Are | Fortinet estates, MSSPs | 27 | — | — | Planned (Batch C) |
 | 05 | **Wazuh**: The Free SIEM You Can Test at Home | Students, home-labbers, SMBs | 28 | — | — | Planned (Batch C) |
 | 06 | **The Detection Is the Idea**: One Rule, Five Dialects | Detection engineers, contributors | 23 | — | — | Planned (Batch D) |

@@ -18,6 +18,13 @@ import theme as T
 
 DECKS = {
     "00": ("deck_00", "00-siem-platforms-overview", "Four SIEMs, One Job: SIEM Platforms Overview & Comparison"),
+    "01": ("deck_01", "01-google-secops", "Google SecOps: UDM, YARA-L and Hunting Backwards"),
+    "02": ("deck_02", "02-google-secops-soar", "Google SecOps SOAR: Where Detections Become Work"),
+    "03": ("deck_03", "03-ibm-qradar", "IBM QRadar (on-prem): Offenses, Building Blocks and AQL"),
+    "04": ("deck_04", "04-fortisiem", "FortiSIEM: A SIEM That Knows What Things Are"),
+    "05": ("deck_05", "05-wazuh", "Wazuh: The Free SIEM You Can Test at Home"),
+    "06": ("deck_06", "06-detection-engineering", "The Detection Is the Idea: One Rule, Five Dialects"),
+    "07": ("deck_07", "07-soc-career-interview-prep", "From Repo to Offer: SOC Career & Interview Prep"),
 }
 
 
@@ -33,6 +40,8 @@ def build_one(num):
     cp.subject = "SIEM Platforms"
     count = mod.build(prs)
     # checks
+    TARGETS = {"00": 20, "01": 28, "02": 24, "03": 28, "04": 27, "05": 28, "06": 23, "07": 20}
+    assert count == TARGETS[num], f"slide count {count} != target {TARGETS[num]}"
     for i, slide in enumerate(prs.slides, 1):
         notes = slide.notes_slide.notes_text_frame.text
         assert "Source:" in notes, f"slide {i}: notes missing Source:"
@@ -40,6 +49,10 @@ def build_one(num):
             if shape.has_text_frame:
                 txt = shape.text_frame.text
                 assert "151" not in txt and "181" not in txt, f"slide {i}: banned count string"
+                for para in shape.text_frame.paragraphs:
+                    for run in para.runs:
+                        if run.font.name and "Mono" in run.font.name and len(run.text) > 115:
+                            print(f"  WARN slide {i}: mono line {len(run.text)} chars may wrap: {run.text[:60]}…")
             if shape.has_table:
                 for row in shape.table.rows:
                     for cell in row.cells:
@@ -51,10 +64,15 @@ def build_one(num):
 
 
 def export_pdf(pptx_path):
-    r = subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", str(PRES), str(pptx_path)],
+    import shutil, tempfile
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="lo-export-"))
+    r = subprocess.run(["soffice", "-env:UserInstallation=file:///tmp/lo-profile-a", "--headless",
+                        "--convert-to", "pdf", "--outdir", str(tmp), str(pptx_path)],
                        capture_output=True, text=True, timeout=300)
+    tmp_pdf = tmp / (pptx_path.stem + ".pdf")
+    assert tmp_pdf.exists(), f"PDF export failed: {r.stdout} {r.stderr}"
     pdf = PRES / (pptx_path.stem + ".pdf")
-    assert pdf.exists(), f"PDF export failed: {r.stdout} {r.stderr}"
+    shutil.copyfile(tmp_pdf, pdf)
     print(f"exported {pdf.name}: {pdf.stat().st_size/1024:.0f} KB")
     return pdf
 
