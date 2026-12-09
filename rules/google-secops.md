@@ -4,6 +4,8 @@
 
 How to use this pack: paste a rule into the SecOps rule editor, run it as a **retrohunt** over 30–90 days first, and tune thresholds and exclusions against what it matches in *your* data before enabling live alerting. Field names follow UDM conventions; if your parser for a source populates a field differently (for example `target.user.userid` versus `principal.user.userid` for the account being logged into), adjust the placeholder conditions — the detection logic stays the same. Every threshold is a starting point, not a magic number.
 
+> **Validation status:** Syntax-reviewed against YARA-L 2.0 semantics; not compiled against a live tenant. Run each rule in the rule editor / as a retrohunt before enabling alerting (verify current field paths and function signatures).
+
 A note on risk scores: `outcome` blocks below set `risk_score` values that feed entity risk (UEBA). Single-event, high-confidence rules carry higher scores; noisy-but-useful signals carry lower ones so they accumulate rather than page. Tune them as a set, not one by one.
 
 ## 1. Brute force followed by successful logon
@@ -35,8 +37,8 @@ rule secops_brute_force_then_success {
     $user over 10m
 
   outcome:
-    $failed_count = count($fail.metadata.id)
-    $risk_score = 80
+    $failed_count = count_distinct($fail.metadata.id)
+    $risk_score = max(80)
 
   condition:
     $fail and $ok and $failed_count >= 10
@@ -70,18 +72,20 @@ rule secops_password_spraying {
   outcome:
     $distinct_users = count_distinct($e.target.user.userid)
     $failed_count = count($e.metadata.id)
-    $risk_score = 75
+    $risk_score = max(75)
 
   condition:
     $e and $distinct_users >= 10 and $failed_count >= 20
 }
 ```
 
+> **Variant worth adding:** spray-then-success — the same source IP fails against 10+ distinct accounts *and* then logs on successfully (any account) within 1 hour. Join on `principal.ip`, require `$distinct_failed_users >= 10` with a later `ALLOW` event from the same IP, and exclude your VPN/NAT egress with a `%soc_trusted_egress_cidrs` CIDR list. That variant is the one that pages; spraying alone is a contributor.
+
 ## 3. Impossible travel
 
 - **Detects:** Two successful logons for one user from geographically distant locations within a time window too short for physical travel (for example two different countries within 2 hours).
 - **Why it matters:** A stolen password or session token used from another continent produces exactly this pattern. It is one of the strongest single indicators of account takeover (see Entra ID pack).
-- **UDM fields:** `metadata.event_type = "USER_LOGIN"`, `security_result.action = "ALLOW"`, `target.user.userid`, `principal.ip`, and the GeoIP-enriched location fields your tenant populates (for example `principal.location.country_or_region`). Adjust the location field path to your enrichment output.
+- **UDM fields:** `metadata.event_type = "USER_LOGIN"`, `security_result.action = "ALLOW"`, `target.user.userid`, `principal.ip`, and the GeoIP-enriched location fields (`principal.ip_geo_artifact.location.*`; some parsers populate `principal.location` from vendor geo — use whichever your data fills, and keep the `!= ""` guards so un-geolocated logons don't false-fire). A distance-based variant using `math.geo_distance` is in the implementation guide (verify current function signature).
 - **MITRE ATT&CK:** T1078 — Valid Accounts.
 - **False positives:** Corporate VPN egress in another country, mobile carrier NAT changes, and users who genuinely fly. Allowlist VPN egress ranges, and treat same-country region changes as lower severity than intercontinental jumps.
 
@@ -100,14 +104,18 @@ rule secops_impossible_travel {
     $b.security_result.action = "ALLOW"
     $a.target.user.userid = $user
     $b.target.user.userid = $user
-    $a.principal.location.country_or_region != $b.principal.location.country_or_region
+    $a.principal.ip_geo_artifact.location.country_or_region != ""
+    $b.principal.ip_geo_artifact.location.country_or_region != ""
+    $a.principal.ip_geo_artifact.location.country_or_region != $b.principal.ip_geo_artifact.location.country_or_region
+    not $a.principal.ip in cidr %soc_vpn_egress_cidrs
+    not $b.principal.ip in cidr %soc_vpn_egress_cidrs
     $b.metadata.event_timestamp.seconds > $a.metadata.event_timestamp.seconds
 
   match:
     $user over 2h
 
   outcome:
-    $risk_score = 85
+    $risk_score = max(85)
 
   condition:
     $a and $b
@@ -144,8 +152,8 @@ rule secops_mfa_fatigue {
     $user over 10m
 
   outcome:
-    $denied_count = count($deny.metadata.id)
-    $risk_score = 90
+    $denied_count = count_distinct($deny.metadata.id)
+    $risk_score = max(90)
 
   condition:
     $deny and $ok and $denied_count >= 5
@@ -156,7 +164,7 @@ rule secops_mfa_fatigue {
 
 - **Detects:** A process opening LSASS memory with read access — the step every credential-dumping tool must take (Sysmon Event ID 10 normalized to a process-access event).
 - **Why it matters:** LSASS holds reusable credentials and tickets; dumping it enables lateral movement across the estate (Windows pack Rule 7, `SOC-WIN-007`).
-- **UDM fields:** `metadata.event_type = "PROCESS_ACCESS"` (or your EDR parser's equivalent), `target.process.file.full_path` ending in `lsass.exe`, `principal.process.file.full_path`, `principal.process.command_line`, `principal.hostname`.
+- **UDM fields:** `metadata.event_type = "PROCESS_OPEN"` (or your EDR parser's equivalent), `target.process.file.full_path` ending in `lsass.exe`, `principal.process.file.full_path`, `principal.process.command_line`, `principal.hostname`.
 - **MITRE ATT&CK:** T1003.001 — OS Credential Dumping: LSASS Memory.
 - **False positives:** Antivirus/EDR agents and some SSO components legitimately access LSASS. Allowlist by signed image path and publisher, and re-check the allowlist after vendor updates.
 
@@ -169,7 +177,7 @@ rule secops_lsass_access {
     mitre_attack_technique = "T1003.001"
 
   events:
-    $e.metadata.event_type = "PROCESS_ACCESS"
+    $e.metadata.event_type = "PROCESS_OPEN"
     $e.target.process.file.full_path = /(?i)\\lsass\.exe$/
     not $e.principal.process.file.full_path = /(?i)(MsMpEng\.exe|SenseIR\.exe|csfalconservice\.exe)$/
 
@@ -185,7 +193,7 @@ rule secops_lsass_access {
 
 - **Detects:** A process invoking shadow-copy deletion (`vssadmin delete shadows`, `wmic shadowcopy delete`, or equivalent) on any host.
 - **Why it matters:** Ransomware deletes shadow copies first so victims cannot roll back files for free. The action has almost no legitimate everyday use and fires minutes before encryption (EDR pack Rule 1).
-- **UDM fields:** `metadata.event_type = "PROCESS_LAUNCH"`, `principal.process.file.full_path`, `principal.process.command_line`, `principal.hostname`, `principal.user.userid`.
+- **UDM fields:** `metadata.event_type = "PROCESS_LAUNCH"`, `target.process.command_line` (the launched process is the **target** in a process launch; the parent is `principal.process`), `principal.process.file.full_path` (parent, for allowlisting), `principal.hostname`, `principal.user.userid`.
 - **MITRE ATT&CK:** T1490 — Inhibit System Recovery.
 - **False positives:** Backup software rotating snapshots. Allowlist the signed backup agent and its service account — not the command itself, because the same command typed interactively is exactly what you want to catch. Pair this rule with a rehearsed host-isolation playbook.
 
@@ -199,7 +207,15 @@ rule secops_shadow_copy_deletion {
 
   events:
     $e.metadata.event_type = "PROCESS_LAUNCH"
-    $e.principal.process.command_line = /(?i)(vssadmin(\.exe)?\s+delete\s+shadows|wmic(\.exe)?\s+shadowcopy\s+delete|win32_shadowcopy.*delete)/
+    (
+      $e.target.process.command_line = /vssadmin(\.exe)?["']?\s+delete\s+shadows/ nocase or
+      $e.target.process.command_line = /vssadmin(\.exe)?["']?\s+resize\s+shadowstorage/ nocase or
+      $e.target.process.command_line = /wmic(\.exe)?["']?\s+.*shadowcopy\s+delete/ nocase or
+      $e.target.process.command_line = /win32_shadowcopy.*(delete|remove-ciminstance)/ nocase or
+      $e.target.process.command_line = /wbadmin(\.exe)?["']?\s+delete\s+(catalog|systemstatebackup|backup)/ nocase or
+      $e.target.process.command_line = /bcdedit(\.exe)?["']?.*recoveryenabled\s+no/ nocase
+    )
+    not $e.principal.process.file.full_path in regex %soc_backup_agent_paths
 
   outcome:
     $risk_score = 100
@@ -251,11 +267,16 @@ rule secops_privileged_group_add {
     author = "SOC & SIEM Fundamentals"
     description = "Account added to Domain Admins or equivalent privileged group"
     severity = "Critical"
-    mitre_attack_technique = "T1098"
+    mitre_attack_technique = "T1098.007"
 
   events:
     $e.metadata.event_type = "GROUP_MODIFICATION"
-    $e.target.group.group_display_name = /(?i)(domain admins|enterprise admins|schema admins|administrators)/
+    (
+      $e.target.group.group_display_name = /(?i)^domain admins$/ or
+      $e.target.group.group_display_name = /(?i)^enterprise admins$/ or
+      $e.target.group.group_display_name = /(?i)^schema admins$/ or
+      $e.target.group.group_display_name = /(?i)^administrators$/
+    )
     $e.security_result.action = "ALLOW"
 
   outcome:
@@ -286,14 +307,15 @@ rule secops_dns_tunnelling {
     $e.metadata.event_type = "NETWORK_DNS"
     $e.network.dns.questions.name = /^([a-z0-9-]{50,})\./ nocase
     $e.principal.hostname = $host
+    strings.extract_domain($e.network.dns.questions.name) = $domain
 
   match:
-    $host over 1h
+    $host, $domain over 1h
 
   outcome:
     $query_count = count($e.metadata.id)
     $distinct_names = count_distinct($e.network.dns.questions.name)
-    $risk_score = 80
+    $risk_score = max(80)
 
   condition:
     $e and $query_count >= 50 and $distinct_names >= 40
@@ -320,7 +342,7 @@ rule secops_beaconing_rare_destination {
     $e.metadata.event_type = "NETWORK_CONNECTION"
     $e.principal.hostname = $host
     $e.target.ip = $dst
-    $e.target.ip != /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/
+    not $e.target.ip in cidr %soc_internal_cidrs
 
   match:
     $host, $dst over 1h
@@ -328,7 +350,7 @@ rule secops_beaconing_rare_destination {
   outcome:
     $conn_count = count($e.metadata.id)
     $bytes_out = sum($e.network.sent_bytes)
-    $risk_score = 60
+    $risk_score = max(60)
 
   condition:
     $e and $conn_count >= 20
@@ -383,14 +405,14 @@ rule secops_large_outbound_transfer {
   events:
     $e.metadata.event_type = "NETWORK_CONNECTION"
     $e.principal.hostname = $host
-    $e.target.ip != /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/
+    not $e.target.ip in cidr %soc_internal_cidrs
 
   match:
     $host over 1h
 
   outcome:
     $bytes_out = sum($e.network.sent_bytes)
-    $risk_score = 75
+    $risk_score = max(75)
 
   condition:
     $e and $bytes_out >= 500000000
@@ -399,7 +421,7 @@ rule secops_large_outbound_transfer {
 
 ## 13. Threat-intelligence indicator match
 
-- **Detects:** Any event whose domain, IP, URL, or file hash matches a high-confidence threat-intelligence indicator (Mandiant Applied Threat Intelligence / VirusTotal enrichment attached to the event).
+- **Detects:** A DNS query to a domain present in your ingested IOC context, via an entity-graph join. (For Google's own indicators, Applied Threat Intelligence curated detections do this matching for you — see the note under the rule.)
 - **Why it matters:** A TI match connects your telemetry to a known campaign. With long retention, the same rule retrohunts history when new indicators publish — answering "were we hit before we knew?" (see the implementation guide's TI section).
 - **UDM fields:** `security_result.category` / `security_result.threat_name` as populated by TI enrichment, plus the indicator fields themselves (`target.domain.name`, `target.ip`, `target.file.sha256`). Field paths for enrichment vary by tenant configuration — confirm yours in the rule editor's field picker.
 - **MITRE ATT&CK:** T1071 — Application Layer Protocol (command-and-control indicator contact); map the specific technique from the intelligence context where provided.
@@ -409,21 +431,33 @@ rule secops_large_outbound_transfer {
 rule secops_ti_indicator_match {
   meta:
     author = "SOC & SIEM Fundamentals"
-    description = "Event matched a high-confidence threat-intelligence indicator"
+    description = "DNS query to a domain present in ingested IOC context (entity-graph join)"
     severity = "High"
-    mitre_attack_technique = "T1071"
+    mitre_attack_technique = "T1071.004"
 
   events:
-    $e.security_result.category = "NETWORK_SUSPICIOUS"
-    $e.security_result.severity = "HIGH"
+    $dns.metadata.event_type = "NETWORK_DNS"
+    $dns.network.dns.questions.name = $domain
+    $dns.principal.hostname = $host
+
+    $ioc.graph.metadata.entity_type = "DOMAIN_NAME"
+    $ioc.graph.metadata.source_type = "ENTITY_CONTEXT"
+    $ioc.graph.entity.hostname = $domain
+
+  match:
+    $host, $domain over 1h
 
   outcome:
-    $risk_score = 90
+    $ioc_sources = array_distinct($ioc.graph.metadata.product_name)
+    $query_count = count_distinct($dns.metadata.id)
+    $risk_score = max(80)
 
   condition:
-    $e
+    $dns and $ioc
 }
 ```
+
+> **Prefer Applied Threat Intelligence where licensed.** Google's ATI curated detections already match your events against Mandiant indicators (including retroactively) with confidence prioritisation — enable those first (verify current entitlements). This rule is for indicators *you* ingest (ISACs, partners, your own IR) as entity context. The `source_type`/`product_name` values depend on how the feed is ingested; inspect a sample entity first (verify current). The same join pattern works for IPs (`entity.ip`) and file hashes (`entity.file.sha256`) — swap the event variable and entity type.
 
 ## 14. Risk accumulation: repeated low-severity anomalies for one user
 
@@ -437,17 +471,19 @@ rule secops_ti_indicator_match {
 rule secops_user_risk_accumulation {
   meta:
     author = "SOC & SIEM Fundamentals"
-    description = "Off-hours logon plus first-seen host access for one user in 24h (risk contributor)"
+    description = "3+ off-hours logons plus 10+ process launches on the logon host for one user in 24h (risk contributor)"
     severity = "Medium"
     mitre_attack_technique = "T1078"
 
   events:
     $login.metadata.event_type = "USER_LOGIN"
     $login.security_result.action = "ALLOW"
+    // Off-hours logon (22:00-06:00 local; set your timezone)
+    (timestamp.get_hour($login.metadata.event_timestamp.seconds, "Asia/Kolkata") >= 22 or timestamp.get_hour($login.metadata.event_timestamp.seconds, "Asia/Kolkata") < 6)
     $login.target.user.userid = $user
     $proc.metadata.event_type = "PROCESS_LAUNCH"
     $proc.principal.user.userid = $user
-    $proc.principal.hostname = $login.principal.hostname
+    $proc.principal.hostname = $login.target.hostname
 
   match:
     $user over 24h
@@ -455,7 +491,7 @@ rule secops_user_risk_accumulation {
   outcome:
     $logon_count = count($login.metadata.id)
     $proc_count = count($proc.metadata.id)
-    $risk_score = 40
+    $risk_score = max(40)
 
   condition:
     $login and $proc and $logon_count >= 3 and $proc_count >= 10
