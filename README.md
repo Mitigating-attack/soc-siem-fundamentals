@@ -72,7 +72,7 @@ New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): 
 
 ## Companion material
 
-- **Presentations** ([`presentations/`](presentations/README.md)): slide decks (PPTX + PDF, speaker notes sourced to the guides) teaching the SIEM Platforms and Thales sections — Decks 00–09 are live; the Thales decks (08–09) ship with v1.3.0.
+- **Presentations** ([`presentations/`](presentations/README.md)): slide decks (PPTX + PDF, speaker notes sourced to the guides) teaching the SIEM Platforms, Thales, and Authentication sections — Decks 00–10 are live; the Thales decks (08–09) ship with v1.3.0.
 - **SOC Interview Playbook** (sister repo): 100 interview Q&A built on these fundamentals.
 - **@redteamrevolution** (Instagram / YouTube / Facebook): a daily SOC series and Daily Threat Brief that teach from this material.
 

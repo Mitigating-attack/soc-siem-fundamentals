@@ -20,6 +20,7 @@ Decks 00–07 each include a **Concepts, with examples** section — parsing, no
 | 07 | **From Repo to Offer**: SOC Career & Interview Prep | Job-seekers (L1/L2), career-switchers | 27 | [PPTX](07-soc-career-interview-prep.pptx) | [PDF](07-soc-career-interview-prep.pdf) | ✅ Built (Batch E) |
 | 08 | **Thales Foundations**: Crypto + HSM | SOC analysts, security engineers, interviewees | 24 | [PPTX](08-thales-foundations-crypto-hsm.pptx) | [PDF](08-thales-foundations-crypto-hsm.pdf) | ✅ Built |
 | 09 | **CipherTrust Manager in Practice**: Architecture, Use Cases, Implementation | Security engineers, SOC leads, interviewees | 31 | [PPTX](09-ciphertrust-manager-in-practice.pptx) | [PDF](09-ciphertrust-manager-in-practice.pdf) | ✅ Built |
+| 10 | **Passwords to Passkeys**: Authentication — Every Login Method, the Attack That Broke It, and What Replaced It | SOC analysts, security engineers, interviewees | 34 | [PPTX](10-types-of-authentication.pptx) | [PDF](10-types-of-authentication.pdf) | ✅ Built |
 
 Batches are reviewed against the guides before the next batch starts (DESIGN.md §5.1). Decks 00–07 ship as a **v1.2.0** release asset after final-PDF approval; the Thales decks (08–09) ship with **v1.3.0**.
 
