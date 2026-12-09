@@ -1,6 +1,6 @@
 # Implementation: Deploying, Operating and Monitoring a Key-Management Estate
 
-> Part 21 of the SOC & SIEM Fundamentals series, in the [Thales](README.md) section. This guide turns the concepts from [Cryptography Foundations](00-cryptography-foundations.md), [HSM Fundamentals](01-hsm-fundamentals.md), [CipherTrust Manager](02-ciphertrust-manager.md) and [Use Cases](03-use-cases.md) into a deployed, monitored system, using Meridian Pay (`meridianpay.example`) as the worked example throughout.
+> Part 24 of the SOC & SIEM Fundamentals series, in the [Thales](README.md) section. This guide turns the concepts from [Cryptography Foundations](00-cryptography-foundations.md), [HSM Fundamentals](01-hsm-fundamentals.md), [CipherTrust Manager](02-ciphertrust-manager.md) and [Use Cases](03-use-cases.md) into a deployed, monitored system, using Meridian Pay (`meridianpay.example`) as the worked example throughout.
 >
 > **Last verified: 2026-12.** Product details tagged **(verify current)** — versions, licensing mechanics, interface names and log formats — must be checked against the current vendor documentation before you build on them. The full list is in [Things that change](#things-that-change) at the end.
 

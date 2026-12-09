@@ -1,6 +1,6 @@
 # Rule Pack — Microsoft Entra ID (Identity)
 
-> Part 11 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Log sources below are Microsoft Entra sign-in logs, audit logs, and Identity Protection risk detections, usually ingested into the SIEM via API polling. **Entra ID** is Microsoft's cloud identity service (formerly Azure Active Directory) — it records every sign-in to Microsoft 365, Azure, and connected applications.
+> Part 14 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Log sources below are Microsoft Entra sign-in logs, audit logs, and Identity Protection risk detections, usually ingested into the SIEM via API polling. **Entra ID** is Microsoft's cloud identity service (formerly Azure Active Directory) — it records every sign-in to Microsoft 365, Azure, and connected applications.
 
 ## 1. Impossible travel
 

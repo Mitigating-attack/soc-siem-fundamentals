@@ -1,6 +1,6 @@
 # Thales: Key Management and HSMs with CipherTrust Manager and Luna
 
-> Part 21 of the SOC & SIEM Fundamentals series. Key management and HSMs from first principles: cryptography foundations, HSMs, CipherTrust Manager and the Luna family, ten use cases, implementation with SIEM monitoring, and troubleshooting/interview prep. One fictional company, Meridian Pay (`meridianpay.example`), carries every example, so concepts accumulate into a complete estate.
+> Part 24 of the SOC & SIEM Fundamentals series. Key management and HSMs from first principles: cryptography foundations, HSMs, CipherTrust Manager and the Luna family, ten use cases, implementation with SIEM monitoring, and troubleshooting/interview prep. One fictional company, Meridian Pay (`meridianpay.example`), carries every example, so concepts accumulate into a complete estate.
 >
 > **Last verified: 2026-12.** Product details tagged † / (verify current) — models, versions, licensing mechanics, log formats — must be checked against current vendor documentation. Standards content (NIST, RFC, OASIS) is cited to its source in each guide.
 

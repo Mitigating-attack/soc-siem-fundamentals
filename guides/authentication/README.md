@@ -1,6 +1,6 @@
 # Authentication: From Passwords to Passkeys
 
-> Part 22 of the SOC & SIEM Fundamentals series. Every way a system checks "are you who you claim to be?" — passwords, one-time codes, biometrics, certificates, Kerberos, federation, and passkeys — taught in the order the industry lived them, traditional first, modern last. One fictional company, Meridian Pay (`meridianpay.example`), carries every example, so a single login can be traced from a typed password to a Kerberos ticket to a cloud token.
+> Part 25 of the SOC & SIEM Fundamentals series. Every way a system checks "are you who you claim to be?" — passwords, one-time codes, biometrics, certificates, Kerberos, federation, and passkeys — taught in the order the industry lived them, traditional first, modern last. One fictional company, Meridian Pay (`meridianpay.example`), carries every example, so a single login can be traced from a typed password to a Kerberos ticket to a cloud token.
 >
 > **Last verified: 2026-12.** Standards content (NIST SP 800-63-4, IETF RFCs, OASIS SAML, W3C WebAuthn, FIDO) is cited to its source in each guide. Anything tagged **(verify current)** is a draft status, product behaviour, or moving detail to re-check against the issuing body's current publication. See [Things that change](00-foundations-and-factors.md#things-that-change) in guide 00.
 

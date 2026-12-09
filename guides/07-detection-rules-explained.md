@@ -1,6 +1,6 @@
 # Detection Rules Explained
 
-> Part 5 of the SOC & SIEM Fundamentals series — learning the job from zero.
+> Part 7 of the SOC & SIEM Fundamentals series — learning the job from zero.
 
 A SIEM without detection rules is just expensive storage. It will faithfully collect millions of events, and nobody will ever notice the attack buried in them — because nothing is *looking*. Detection rules are the looking. This guide explains what a rule is, the kinds of rules there are, how a rule goes from an idea to a production alert, and how to keep rules from drowning the SOC in false alarms. It ends with one complete example rule, written from scratch and explained line by line.
 
@@ -32,8 +32,9 @@ Every detection rule, in every SIEM, has the same parts — the names change bet
 
 | Type | How it works | Example | Strength / weakness |
 |---|---|---|---|
+| **Single-event (atomic)** | Fires on one event that is damning by itself | Security audit log cleared (Event 1102) | The simplest and most common type; only works for events with almost no innocent explanation. |
 | **Threshold** | Fires when something happens more than N times in a time window | 10 failed logons in 5 minutes | Simple and reliable; misses slow, patient attackers who stay under the threshold. |
-| **Correlation** | Fires when a *sequence* of events happens — A, then B, then C | Failed logons, then a success, then a new scheduled task created | Catches multi-step attacks; harder to write and test, because the sequence has to be exactly right. |
+| **Correlation** | Fires when a *sequence* of events happens — A, then B, then C | Failed logons, then a success, then a new scheduled task created | Catches multi-step attacks; harder to write and test: every step, the order and the time window must all match, so a small change in one log can break the whole chain. |
 | **Anomaly / behavioural** | Fires when something deviates from normal — a baseline the SIEM learned | A user who never works nights suddenly logs in at 3 a.m. from a new country | Catches things no one wrote a rule for; needs good baselines, and produces the most false positives early on. |
 | **Watchlist** | Fires when an event matches a list of known-bad (or known-important) values | A login from an IP address on the threat-intelligence blocklist; a logon by a VIP account from anywhere unusual | Very precise when the list is good; useless when the list is stale. A watchlist is only as good as its maintenance. |
 
@@ -50,10 +51,12 @@ Write → Test → Tune → Deploy → Review
 ```
 
 1. **Write.** Start from a technique, not from a log. Pick an attacker behaviour (from MITRE ATT&CK, from a recent incident, from threat intelligence), work out what traces it leaves in *your* logs, and write the conditions to match those traces. Write the description and false-positive notes at the same time — if you can't explain what the rule catches, it isn't ready.
-2. **Test.** Run the rule against old data first — a week or a month of stored events — and look at what it *would* have fired on. This is the cheapest way to find out a rule is broken: if it fires 10,000 times on history, it will fire 10,000 times in production. In QRadar this is the "Run Test" step; every SIEM has an equivalent.
+2. **Test.** Run the rule against old data first — a week or a month of stored events — and look at what it *would* have fired on. This is the cheapest way to find out a rule is broken: if it fires 10,000 times on history, it will fire 10,000 times in production. This is called backtesting or historical replay; most SIEMs have it under some name (for example QRadar's historical correlation and Google SecOps retrohunt — see [Part 09](siem-platforms/README.md)).
 3. **Tune.** Adjust based on the test: raise the threshold, add an exception for a known-good system, narrow the log source. Tuning is not cheating — it is the work. A rule that fires only on real attacks is worth ten that fire on everything.
 4. **Deploy.** Turn it on, usually in a "log only" or low-severity mode first, so the SOC can watch it for a week before it starts paging anyone. Only promote it to full alerting once the false-positive rate is acceptable.
 5. **Review.** Rules rot. Attackers change techniques, systems change, log formats change. Every rule should be reviewed on a schedule — quarterly is a common rhythm — and retired if it no longer fires on anything real. A rule library that only grows is a library full of dead rules.
+
+Treat rules like code (**detection-as-code**): keep them in version control, peer-review changes, keep test fixtures (sample logs that must fire and must not fire — this repo's `tests/wazuh/` is an example), and run the same validation in CI that you run locally (this repo runs `sigma check` on every change to `sigma/`). A rule nobody can test is a rule nobody can trust.
 
 ## False positives and tuning
 
@@ -63,13 +66,15 @@ A **false positive** is an alert that fires on innocent activity. Every rule has
 - **Add exceptions for known-good behaviour.** The vulnerability scanner logs in 500 times a night — that's its job. Excluding its address from the rule removes hundreds of false positives without weakening the detection.
 - **Use context, not just counts.** "10 failures then a success" is stronger than "10 failures" alone, because the success is what makes it an attack rather than a forgotten password.
 - **Baseline before you alert.** An anomaly rule needs to know what "normal" looks like for *this* user, *this* system. A new employee's first week will look anomalous — that is expected, and the rule should know it.
-- **Measure, don't feel.** Track each rule's alert count and its true-positive rate (what fraction of its alerts were real). A rule with 200 alerts and 1 real incident is a tuning candidate; a rule with 0 alerts in a year is either perfectly tuned or completely broken — find out which.
+- **Measure, don't feel.** Track each rule's alert count and its **precision** — what fraction of its alerts were real (true positives ÷ all alerts). SOCs often loosely call this the "true-positive rate"; strictly, TPR/recall is the fraction of real attacks the rule caught, which is harder to measure because you rarely know what you missed. A rule with 200 alerts and 1 real incident is a tuning candidate; a rule with 0 alerts in a year is either perfectly tuned or completely broken — find out which.
+
+> **Worked example — tuning 38 alerts down to 3.** A brute-force rule ("10 failed logons in 5 minutes") fired **38** times in a week; **3** were real (precision 3/38 ≈ 8%). Reading the 35 false alarms showed two noise sources: the `svc-backup` service account retrying an expired password from the backup VLAN, and jump-host retries by admins. Fixes, in order: (1) require a *success* after the failures — guessing that never works is noise, guessing that works is an incident; (2) exclude `svc-backup` *only* when the source is the backup VLAN, with a named owner and an expiry date on the exception; (3) raise the threshold carefully, 10 → 12, not 20 — Night Shift's 14 failures must still fire. Result: **3 alerts, all real**. Then prove the tuning didn't break detection: replay the known-positive (the Night Shift sequence — 14 failures, then a success) and confirm the rule still fires.
 
 One hard truth: a SOC that tolerates noisy rules trains its analysts to ignore alerts. Tuning is not housekeeping. It is the difference between a SOC that catches attacks and one that scrolls past them.
 
 ## Example rule, explained line by line
 
-Here is one complete, original rule in a plain pseudo-Sigma style — a generic, vendor-neutral way of writing a detection, readable in any SIEM. It detects a password-guessing attack that *succeeds*: many failed logons followed by a successful one from the same source. (Field names differ between SIEMs — adapt them to your own normalized fields, as covered in Part 2.)
+Here is one complete, original rule in a plain pseudo-Sigma style — a generic, vendor-neutral way of writing a detection, readable in any SIEM. It detects a password-guessing attack that *succeeds*: many failed logons followed by a successful one from the same source. (Field names differ between SIEMs — adapt them to your own normalized fields, as covered in [Guide 04](04-normalization.md).)
 
 ```yaml
 title: Multiple Failed Logons Followed by a Successful Logon
@@ -89,9 +94,9 @@ detection:
   selection_success:
     EventID: 4624            # Windows: a logon succeeded
   condition: >
-    10 failures from one source_ip within 5 minutes,
-    followed by a success from the same source_ip
-    for the same username, within 10 minutes
+    10 failures for the same user.name from one src.ip
+    within 5 minutes, followed by a success for that
+    user.name from that src.ip within 10 minutes
 severity: high
 mitre_attack:
   - T1110.001               # Brute Force: Password Guessing
@@ -114,10 +119,12 @@ response:
     new scheduled tasks, data access — to scope the incident.
 ```
 
+> **This is pseudo-Sigma for teaching, not runnable Sigma.** Real Sigma uses `level:` for severity (not `severity:`), puts ATT&CK in `tags: [attack.t1110.001]`, and expresses "failures then success" as a separate **correlation rule** (`correlation: type: temporal_ordered`). The real, validated version of this exact rule is [`sigma/windows/win_brute_force_logon_succeeded.yml`](../sigma/windows/win_brute_force_logon_succeeded.yml) — compare the two.
+
 **Line by line:**
 
 - **`title` and `description`** — written for the analyst who will read the alert at 3 a.m. The description explains *why this pattern is suspicious*, not just what it matches. That sentence is the most important line in the rule.
-- **`logsource`** — says which data this rule needs: Windows security logs. If those logs aren't onboarded (Part 3), the rule can never fire — this is how a rule documents its own dependency.
+- **`logsource`** — says which data this rule needs: Windows security logs. If those logs aren't onboarded ([Guide 05](05-log-sources-and-integration.md)), the rule can never fire — this is how a rule documents its own dependency.
 - **`EventID: 4625` / `EventID: 4624`** — Windows event IDs: 4625 is a failed logon, 4624 is a successful one. The rule doesn't guess at text; it matches exact, structured fields produced by parsing.
 - **`condition`** — the heart of the rule. Note it is a *sequence*, not just a count: failures *then* a success, from the *same* source address, for the *same* username, inside a time window. Each qualifier exists to cut false positives: without "same source", you'd alert on unrelated failures; without the success, you'd alert on every forgotten password.
 - **`severity: high`** — because a *successful* guessing attack means the attacker is inside. The same rule with no success would be medium at best.

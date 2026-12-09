@@ -1,6 +1,6 @@
 # Rule Pack — Microsoft Azure (Cloud)
 
-> Part 12 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Log sources below are the Azure Activity Log (the control-plane audit trail), Azure Resource Manager events, and Microsoft Defender for Cloud alerts, usually ingested into the SIEM via API polling. **Azure Activity Log** records who did what to which resource — creations, deletions, configuration changes, and permission grants.
+> Part 15 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Log sources below are the Azure Activity Log (the control-plane audit trail), Azure Resource Manager events, and Microsoft Defender for Cloud alerts, usually ingested into the SIEM via API polling. **Azure Activity Log** records who did what to which resource — creations, deletions, configuration changes, and permission grants.
 
 ## 1. New role assignment (RBAC) granted
 

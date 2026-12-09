@@ -30,10 +30,10 @@ Collect → Parse → Normalize → Enrich → Correlate → Alert → Investiga
 | **Parsers** | The rules that turn raw log text into structured fields. Every log source needs its own parser, because every vendor writes logs differently. |
 | **Normalization layer** | The common data model: one set of field names every source is translated into. Without it, searching across sources would be impossible. |
 | **Index / storage** | Where events are stored, indexed for fast searching. Hot storage is fast and expensive (recent data); cold storage is slow and cheap (old data kept for compliance). |
-| **Correlation engine** | The brain. It runs detection rules continuously over the incoming event stream and fires alerts when patterns match. |
+| **Correlation engine** | The brain. It runs detection rules either in real time as events stream in, or on a schedule (every few minutes or hours) over recent stored events, depending on the SIEM and the rule type, and fires alerts when patterns match. |
 | **Console / dashboards** | What analysts actually look at: the alert queue, search screens, dashboards, and reports. |
 
-Some SIEMs also connect to a **SOAR** — Security Orchestration, Automation and Response. A SOAR takes an alert and runs automated actions on it, like isolating a machine or disabling an account, following a playbook. Think of the SIEM as the eyes and the SOAR as the hands.
+Some SIEMs also connect to a **SOAR** — Security Orchestration, Automation and Response. A SOAR takes an alert and runs automated actions on it, like isolating a machine or disabling an account, following a playbook. Think of the SIEM as the eyes and brain, and the SOAR as the hands that act on what it sees.
 
 ## What parsing is
 
@@ -49,15 +49,18 @@ After parsing, the SIEM stores it as fields:
 
 | Field | Value |
 |---|---|
-| `timestamp` | 2026-11-30 10:14:02 |
-| `username` | rizwan |
-| `action` | logon failed |
-| `hostname` | WORKSTATION-04 |
-| `source_ip` | 10.0.4.21 |
+| `event.time` | 2026-11-30 10:14:02 |
+| `user.name` | rizwan |
+| `event.action` | logon |
+| `event.outcome` | failure |
+| `host.name` | WORKSTATION-04 |
+| `src.ip` | 10.0.4.21 |
+
+(Field names here use this series' common model from [Guide 04](04-normalization.md); your SIEM's names will differ in spelling, not in meaning.)
 
 Parsing matters because analysts search by *field*, not by text. "Show me every failed logon for rizwan in the last hour" is a field search. Without parsing, you'd be grepping through raw text — slow, unreliable, and impossible at scale.
 
-Parsing is also where integrations most often break. If a vendor changes its log format, or a parser is written for the wrong version, fields come out empty or wrong — and the detection rules that depend on those fields silently stop working. (Part 3 covers what happens then.)
+Parsing is also where integrations most often break. If a vendor changes its log format, or a parser is written for the wrong version, fields come out empty or wrong — and the detection rules that depend on those fields silently stop working. ([Guide 03](03-parsing.md) covers what happens then.)
 
 ## What normalization is — and why it matters
 
@@ -68,10 +71,10 @@ The problem it solves: three systems all record a login, but each calls the fiel
 | Source | Raw field for "who logged in" | Raw field for "from where" |
 |---|---|---|
 | Windows | `TargetUserName` | `IpAddress` |
-| Linux | `user` | `src` |
+| Linux (sshd, auth.log) | the word after `for` in `Failed password for alice` | the address after `from` in `from 203.0.113.44` |
 | Cloud audit log | `principalEmail` | `callerIp` |
 
-After normalization, all three use the same field names — say, `username` and `source_ip`. Now one search, one detection rule, works across all three sources. A rule that says "alert on 10 failed logons from one source IP" catches the attacker whether they hit Windows, Linux, or the cloud.
+After normalization, all three use the same field names — in this series' model, `user.name` and `src.ip`. Now one search, one detection rule, works across all three sources. A rule that says "alert on 10 failed logons from one source IP" catches the attacker whether they hit Windows, Linux, or the cloud.
 
 Without normalization, you'd need a different rule for every system — and you'd miss attacks that span systems, which is exactly how real attackers operate. Normalization is what turns a pile of logs into one searchable picture of the organisation.
 
@@ -85,7 +88,9 @@ A simple one, in plain English:
 
 > If the same source IP fails to log on 10 times within 5 minutes, and then logs on successfully — raise a high-severity alert. It looks like a password attack that worked.
 
-The rule has parts you'll see again in Part 5: which log source it watches, the conditions that must be true, a threshold (10 failures), a time window (5 minutes), and a severity. Good rules are specific enough to catch real attacks and quiet enough not to drown analysts in false alarms. Writing them well is a whole skill — and the subject of Part 5.
+The rule has parts you'll see again in [Guide 07](07-detection-rules-explained.md): which log source it watches, the conditions that must be true, a threshold (10 failures), a time window (5 minutes), and a severity. Good rules are specific enough to catch real attacks and quiet enough not to drown analysts in false alarms. Writing them well is a whole skill — and the subject of Guide 07.
+
+> **Night Shift, walked through the pipeline.** This series follows one incident end to end: at 02:10 an external address (203.0.113.9) starts guessing the password of the service account `svc-backup` on the backup server SRV-BACKUP01 — 14 failed logons by 02:13, then a success. Collectors forward the Windows Security events; the parser extracts `user.name`, `src.ip` and the outcome; normalization makes them searchable beside every other source; the correlation rule above fires at 02:14. The four platform guides in [Part 09](siem-platforms/README.md) work this same incident in Google SecOps, QRadar, FortiSIEM and Wazuh.
 
 ## Dashboards and retention
 

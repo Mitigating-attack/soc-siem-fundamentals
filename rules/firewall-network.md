@@ -1,6 +1,6 @@
 # Rule Pack — Firewall & Network
 
-> Part 9 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Log sources below are firewall logs (allow/deny decisions), DNS logs, and network flow records (NetFlow / IPFIX) unless stated otherwise.
+> Part 12 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Log sources below are firewall logs (allow/deny decisions), DNS logs, and network flow records (NetFlow / IPFIX) unless stated otherwise.
 
 ## 1. Port scanning (many ports, one source)
 

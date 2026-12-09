@@ -1,6 +1,6 @@
 # Rule Pack — Linux
 
-> Part 8 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Linux audit events below use `auditd` terminology; SSH and sudo events come from the system log (`/var/log/auth.log` or `/var/log/secure`).
+> Part 11 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Linux audit events below use `auditd` terminology; SSH and sudo events come from the system log (`/var/log/auth.log` or `/var/log/secure`).
 
 ## 1. SSH brute force that succeeded
 

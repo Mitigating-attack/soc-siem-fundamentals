@@ -1,6 +1,6 @@
 # Parsing — Turning Raw Logs into Fields
 
-> Part 3 of the SOC & SIEM Fundamentals series. Parsing comes **before** normalization (Guide 04) — always. If you normalize first, you throw away information you can never get back.
+> Part 3 of the SOC & SIEM Fundamentals series. Parsing comes **before** normalization (Guide 04) — always. If you try to normalize before parsing, you can only map what you happened to pull out, and anything you didn't extract is invisible to every rule until you re-parse.
 
 ## What parsing is
 
@@ -28,6 +28,8 @@ After parsing:
 
 Without parsing, the SIEM can only search raw text. With parsing, it can *reason*: "show me every DENY to port 3389 from external addresses" becomes a field query instead of a fragile text search.
 
+These are *parsed* names, straight from this firewall's format. [Guide 04](04-normalization.md) renames them into the common model (`src_ip` → `src.ip`, `device` → `host.name`) so one rule can watch every vendor at once.
+
 ## Why parsing must come before normalization
 
 Normalization (Guide 04) maps vendor-specific fields into a common model. If you normalize before parsing — or skip parsing and map raw text directly — three things break:
@@ -40,12 +42,14 @@ The pipeline is always: **collect → parse → normalize → enrich → correla
 
 ## How parsers work
 
-- **Key-value extraction** — logs that already carry `key=value` pairs (CEF, many appliances) parse almost for free.
+- **Key-value extraction** — logs that already carry `key=value` pairs parse easily. CEF, for example, is a fixed `|`-separated header followed by `key=value` pairs; watch for escaped `=` and `|` inside values, and for CEF arriving inside a syslog envelope (the syslog header is parsed first, then the CEF body).
 - **Delimiters and positions** — CSV/TSV-style logs split on a separator; field order is fixed by the vendor's format documentation.
 - **Regular expressions** — free-text logs (classic syslog, custom app logs) need patterns. Regex parsers are powerful and fragile: a vendor update that adds one word can silently break extraction.
-- **Structured formats** — JSON, XML, and Windows Event Log (already fielded) need the least work; the parser mostly validates and renames.
+- **Structured formats** — JSON, XML, and Windows Event Log (already fielded) need the least work; the parser mostly validates and renames. Two traps remain: *nested* JSON (fields buried three levels deep need explicit paths, and arrays need a decision — one event per element, or keep the list?) and *multi-line* records (stack traces, PowerShell script blocks), where one event spans many physical lines and the parser must know where it ends.
 
 A good parser does four things: extracts every field the source offers, converts types (an IP is an IP, a port is a number, a timestamp is a time — not strings), handles missing fields gracefully, and fails loudly when the format changes instead of silently producing empty fields.
+
+**What a parse failure looks like.** A firmware update inserts one new field into the firewall line above (`zone=outside` before `bytes=0`). A position-based parser now reads `zone=outside` where it expects `bytes`, and `src_ip` comes out empty. The events still arrive — volume looks healthy — but every rule keyed on `src.ip` silently stops firing. The tell is not volume; it is the *parse-failure rate* and the empty-field rate per source. Alert on both (see [Guide 05](05-log-sources-and-integration.md), health monitoring).
 
 ## Timestamps: the field that breaks everything
 

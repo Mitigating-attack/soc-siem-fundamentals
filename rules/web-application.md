@@ -1,6 +1,6 @@
 # Rule Pack — Web Application
 
-> Part 14 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Log sources below are web server access logs, application logs, and API gateway logs unless stated otherwise. These rules focus on **application behaviour** (who does what inside the app) rather than the attack payloads the WAF pack covers — the two packs complement each other.
+> Part 17 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Log sources below are web server access logs, application logs, and API gateway logs unless stated otherwise. These rules focus on **application behaviour** (who does what inside the app) rather than the attack payloads the WAF pack covers — the two packs complement each other.
 
 ## 1. Multiple failed logins, then a success (account takeover)
 

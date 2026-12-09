@@ -1,6 +1,6 @@
 # Rule Pack — WAF & Web Application
 
-> Part 10 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Log sources below are WAF logs, web server access logs, and application logs unless stated otherwise. A **WAF** (Web Application Firewall) sits in front of a website or API and inspects HTTP requests for attack patterns before they reach the application.
+> Part 13 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Log sources below are WAF logs, web server access logs, and application logs unless stated otherwise. A **WAF** (Web Application Firewall) sits in front of a website or API and inspects HTTP requests for attack patterns before they reach the application.
 
 ## 1. SQL injection attempts
 

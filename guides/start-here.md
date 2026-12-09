@@ -18,7 +18,7 @@ You do not need a lab, a SIEM licence, or prior security experience to start. Yo
 | **1. Foundations** | Guides 01–02 | You can explain what a SOC does and how a SIEM turns logs into alerts |
 | **2. Data plumbing** | Guides 03–06 | You understand parsing, normalization, log sources, and syslog — why detections silently break |
 | **3. Detection craft** | Guides 07–08 | You can write, test, and tune a detection rule and explain its false positives |
-| **4. Rule packs** | Windows → Email & Phishing → Entra ID → Linux → Firewall → AD → Azure → WAF/Web | You can reason about 122 real detections across endpoint, identity, network, cloud, and email |
+| **4. Rule packs** | Windows → Email & Phishing → Entra ID → Linux → Firewall → AD → Azure → WAF/Web → EDR & Ransomware | You can reason about 137 real detections across endpoint, identity, network, cloud, email, and ransomware early warnings |
 | **5. Proof & practice** | Sigma conversions + Interview Playbook | You can convert detections to a real SIEM language and answer interview questions from understanding |
 
 Work through the phases in order. The rule packs assume the vocabulary of the guides; skipping Phase 2 is the single most common reason beginners find detections confusing.
@@ -46,7 +46,7 @@ Work through the phases in order. The rule packs assume the vocabulary of the gu
 
 **Practise:** Pick one rule from any pack (start with Windows Rule 1, brute-force logon that succeeded) and rewrite it as: **source → filter → grouping/window → threshold → severity**. Then write two sentences on how you would tune it for a 50-person company versus a 50,000-person bank. Same detection, different baseline — that judgement is the job.
 
-## Phase 4 — Rule packs (122 explained detections)
+## Phase 4 — Rule packs (137 explained detections)
 
 Read the packs in this order. It is deliberately *not* the file order: it follows the path an attack usually takes (email → identity → endpoint → network → directory → cloud → web), so each pack's detections make the next pack's story easier to follow.
 
@@ -60,6 +60,9 @@ Read the packs in this order. It is deliberately *not* the file order: it follow
 | 6 | [Active Directory](../rules/active-directory.md) (14) | Kerberoasting, golden ticket, DCSync — the domain-compromise pack | Explain DCSync to a non-technical friend in five sentences; if you cannot, re-read the rule |
 | 7 | [Microsoft Azure](../rules/azure.md) (12) | Control-plane attacks: role assignments, Key Vault, Run Command | Contrast Azure Activity Log with Entra sign-in logs: which pack catches a stolen *token*, which catches a stolen *subscription*? |
 | 8 | [WAF & Web Application](../rules/waf-web-application.md) (12) + [Web Application](../rules/web-application.md) (15) | Payload attacks (SQLi, XSS, SSRF) and application behaviour (account takeover, bulk access) | Pick one WAF rule and one Web Application rule for the same attack; write down what each sees that the other misses |
+| 9 | [EDR & Ransomware Early Warnings](../rules/edr-ransomware.md) (15) | The late-stage pack: what an attacker does just before encryption (shadow copies, backups, EDR tampering) | Order Rules 1, 4, 5 and 10 by when they would fire in a ransomware intrusion, and say which one gives you the most time to respond |
+
+Then see the same detections in four SIEM dialects — [Google SecOps](../rules/google-secops.md) (14), [QRadar](../rules/ibm-qradar.md) (10), [FortiSIEM](../rules/fortisiem.md) (10), [Wazuh](../rules/wazuh.md) (10). These 44 are translations of the detections above, not new detections.
 
 **How to read a pack (30–45 minutes each):** read the rule, cover the false-positives section, and predict the false positives yourself before looking. Then ask: *what log would I need, and what happens to this rule if that log stops arriving?* Those two habits — predicting noise and questioning data — are what separate analysts from rule-collectors.
 
@@ -70,8 +73,8 @@ Read the packs in this order. It is deliberately *not* the file order: it follow
 Three specialist sections extend the core path; take them in any order once the rule packs make sense:
 
 - **[SIEM Platforms](siem-platforms/README.md)** (Part 09) — Google SecOps (+SOAR), IBM QRadar, FortiSIEM and Wazuh on one comparable template, with the same three detections and one shared incident ("Night Shift") in every platform.
-- **[Thales: Key Management & HSMs](thales/README.md)** (Part 21) — cryptography foundations, HSMs, CipherTrust Manager + Luna, key lifecycle, and SIEM monitoring of key operations.
-- **[Authentication: From Passwords to Passkeys](authentication/README.md)** (Part 22) — passwords/OTP/biometrics, MFA + certificates, Kerberos + NTLM, SAML/OAuth/OIDC, and FIDO2 passkeys, organised as a weakness → attack → successor chain with a SOC playbook mapped to the AD and Entra ID rule packs. Read it alongside Phase 4's identity packs (Entra ID, Active Directory) — the playbook's detections are those packs' rules.
+- **[Thales: Key Management & HSMs](thales/README.md)** (Part 24) — cryptography foundations, HSMs, CipherTrust Manager + Luna, key lifecycle, and SIEM monitoring of key operations.
+- **[Authentication: From Passwords to Passkeys](authentication/README.md)** (Part 25) — passwords/OTP/biometrics, MFA + certificates, Kerberos + NTLM, SAML/OAuth/OIDC, and FIDO2 passkeys, organised as a weakness → attack → successor chain with a SOC playbook mapped to the AD and Entra ID rule packs. Read it alongside Phase 4's identity packs (Entra ID, Active Directory) — the playbook's detections are those packs' rules.
 
 ### Sigma conversions
 
@@ -102,7 +105,7 @@ Consistency beats intensity. A sustainable rhythm for someone studying alongside
 | Fri | Other half of the pack + one hand-written SIEM conversion |
 | Sun | 30 min review: re-read your notes, answer 5 Playbook questions aloud, note gaps |
 
-At that pace: guides in ~4 weeks, all 122 rules in ~8 more weeks, with Sigma conversions and interview practice woven through the second half. Faster is fine; skipping the practice steps is not — they are where the learning actually happens.
+At that pace: guides in ~8 weeks (or ~4 if you add a second guide on Wednesdays), all 137 rules in ~10 more weeks, with Sigma conversions and interview practice woven through the second half. Faster is fine; skipping the practice steps is not — they are where the learning actually happens.
 
 ## How to know you are ready for the next step
 

@@ -67,12 +67,14 @@ In a small company, one person may wear several of these hats. In a large one, e
 
 A SOC never closes, so analysts work in **shifts** — typically 8 or 12 hours, covering nights, weekends, and holidays. Shift handover is a formal moment: the outgoing analyst briefs the incoming one on open cases, so nothing gets dropped between shifts.
 
+Alerts move through a **case lifecycle** — new → in progress → escalated → closed with a reason (true positive, benign true positive, false positive, duplicate) — and an **escalation matrix** decides who gets paged for what: which severities L1 may close alone, which go to L2, and which wake the SOC manager or the on-call engineer. SOCs themselves come in three shapes: **in-house** (your own team), **MSSP** (a provider's SOC watching many customers), and **hybrid** (provider triage, in-house investigation). The tiers above exist in all three; only the employer changes.
+
 Work is governed by **SLAs** — Service Level Agreements. An SLA is a promised response time, agreed with the business. A typical example: critical alerts must be acknowledged within 15 minutes, high-severity within 30, medium within a few hours. SLAs are why triage speed matters — the clock starts the moment an alert fires, not when someone gets around to it.
 
 Two measurements every SOC watches:
 
 - **MTTD — Mean Time to Detect:** how long, on average, between an attack starting and the SOC noticing it. Shorter is better.
-- **MTTR — Mean Time to Respond:** how long between noticing and containing it. Shorter is better.
+- **MTTR — Mean Time to Respond:** how long from detection until the threat is contained. Shorter is better. (Some teams use MTTR for "recover" or "remediate" instead — always ask which one a SOC means. Related clocks: MTTA, time to acknowledge; MTTC, time to contain.)
 
 A realistic day for an L1 analyst might look like this:
 
@@ -80,12 +82,14 @@ A realistic day for an L1 analyst might look like this:
 08:00  Shift handover — read the notes from the night shift
 08:30  Work the alert queue — triage, escalate, close false positives
 11:00  Investigate an escalated phishing alert with an L2 analyst
-13:00  Tune a noisy rule that fired 40 times overnight for nothing
+13:00  Tune a noisy rule that fired 38 times last week, mostly for nothing
 15:00  Threat-hunt session — check for a technique seen in the news
 17:00  Write up the day's incidents, hand over to the night shift
 ```
 
 Not every day involves a dramatic incident. Most days are quiet, methodical work — and that is the point. The quiet days are what make the loud ones survivable.
+
+> **Night Shift — an L1 analyst's first 15 minutes.** 02:14: a high-severity alert lands — "brute-force logon succeeded: `svc-backup` from 203.0.113.9" on SRV-BACKUP01. The L1 checks the alert's evidence (14 failures 02:10–02:13, success 02:13), confirms `svc-backup` never logs on from the internet, and escalates to L2 with the timeline attached. That is the whole L1 job in miniature: verify fast, enrich with context, escalate with facts. The platform guides in [Part 09](siem-platforms/README.md) work this incident minute by minute.
 
 ## Key takeaways
 

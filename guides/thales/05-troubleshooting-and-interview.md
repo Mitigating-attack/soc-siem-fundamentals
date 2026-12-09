@@ -1,6 +1,6 @@
 # Troubleshooting and Interview Prep: Failure Modes, Runbooks and Talking About Keys
 
-> Part 21 of the SOC & SIEM Fundamentals series, in the [Thales](README.md) section. This guide assumes [Implementation](04-implementation.md) — the Meridian Pay estate (`meridianpay.example`) is now live, and things break. Part A is a runbook for the fourteen failure modes that account for most key-management incidents. Parts B and C prepare you to talk about all of it in an interview.
+> Part 24 of the SOC & SIEM Fundamentals series, in the [Thales](README.md) section. This guide assumes [Implementation](04-implementation.md) — the Meridian Pay estate (`meridianpay.example`) is now live, and things break. Part A is a runbook for the fourteen failure modes that account for most key-management incidents. Parts B and C prepare you to talk about all of it in an interview.
 >
 > **Last verified: 2026-12.** Product-specific details tagged **(verify current)** — role names, policy names, recovery mechanics — must be checked against current vendor documentation. Generic diagnostic method does not expire; product specifics do.
 

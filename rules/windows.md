@@ -1,6 +1,6 @@
 # Rule Pack — Windows
 
-> Part 7 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Event IDs below are Windows Security log IDs unless stated otherwise (Sysmon IDs are marked as such).
+> Part 10 of the SOC & SIEM Fundamentals series. Each rule is explained, not just listed: what it detects, why it matters, the log source and key fields behind it, its MITRE ATT&CK mapping, and its false positives. Descriptions are platform-neutral — the same detection works in QRadar (AQL), Google SecOps (YARA-L), Microsoft Sentinel (KQL), or Splunk (SPL); only the query spelling changes. Event IDs below are Windows Security log IDs unless stated otherwise (Sysmon IDs are marked as such).
 
 ## 1. Brute-force logon that succeeded
 
