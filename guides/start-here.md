@@ -65,6 +65,14 @@ Read the packs in this order. It is deliberately *not* the file order: it follow
 
 ## Phase 5 — Proof & practice
 
+### Deep-dive sections (after Phase 4)
+
+Three specialist sections extend the core path; take them in any order once the rule packs make sense:
+
+- **[SIEM Platforms](siem-platforms/README.md)** (Part 09) — Google SecOps (+SOAR), IBM QRadar, FortiSIEM and Wazuh on one comparable template, with the same three detections and one shared incident ("Night Shift") in every platform.
+- **[Thales: Key Management & HSMs](thales/README.md)** (Part 21) — cryptography foundations, HSMs, CipherTrust Manager + Luna, key lifecycle, and SIEM monitoring of key operations.
+- **[Authentication: From Passwords to Passkeys](authentication/README.md)** (Part 22) — passwords/OTP/biometrics, MFA + certificates, Kerberos + NTLM, SAML/OAuth/OIDC, and FIDO2 passkeys, organised as a weakness → attack → successor chain with a SOC playbook mapped to the AD and Entra ID rule packs. Read it alongside Phase 4's identity packs (Entra ID, Active Directory) — the playbook's detections are those packs' rules.
+
 ### Sigma conversions
 
 The [`sigma/`](../sigma/) folder converts explained rules into machine-readable Sigma you can turn into Splunk, Sentinel/XDR, Elastic, or other SIEM queries. After finishing the Windows pack:

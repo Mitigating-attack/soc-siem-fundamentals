@@ -41,6 +41,7 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 | 08 | [Analytical Rules & Use Cases](guides/08-analytical-rules-and-use-cases.md) | Use cases, cross-platform rule naming, default vs custom rules, fine-tuning. |
 | 09 | [SIEM Platforms](guides/siem-platforms/README.md) | Implementation guides for Google SecOps (+SOAR), IBM QRadar, FortiSIEM and Wazuh on one comparable template — architecture, integration, parsing, detection languages with worked examples, TI, UEBA, hunting, SOAR, roadmaps and migration. |
 | 21 | [Thales: Key Management & HSMs](guides/thales/README.md) | Fundamentals-first course on cryptography, HSMs and Thales CipherTrust Manager + Luna: key lifecycle, KMIP/PKCS#11, nine use cases (TDE, TLS, PKI, BYOK/HYOK, payments, backups), implementation with SIEM monitoring and three worked detections, troubleshooting and interview prep. |
+| 22 | [Authentication: From Passwords to Passkeys](guides/authentication/README.md) | Every authentication mechanism traditional → modern: passwords/OTP/biometrics, MFA + certificates, Kerberos + NTLM (AD events 4768/4769/4771/4776), SAML/OAuth/OIDC, FIDO2 passkeys and Zero Trust identity — organised as a weakness → attack → successor chain with verified incidents (LinkedIn 2012, Uber 2022, SolarWinds Golden SAML) and a SOC playbook mapped to the AD/Entra rule packs. |
 
 ## The rule packs — 137 explained detections + platform implementations
 
