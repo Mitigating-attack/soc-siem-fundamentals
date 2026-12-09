@@ -2,7 +2,8 @@
 
 Outline: presentations/DESIGN.md §2.0 skeleton + Deck 03 table, with
 slide 2b (product status) inserted before the agenda; skeleton slides
-26+27 are merged to stay at 28. All numbers and code are pulled from
+26+27 are merged (28), plus 6 concept-explainer slides after "Two big
+ideas" = 34. All numbers and code are pulled from
 the guide at build time (extract.py); notes end with source + section.
 Night Shift uses the canonical harmonised facts.
 """
@@ -14,7 +15,7 @@ import theme as T
 import extract as X
 
 SHORT = "03 · IBM QRadar"
-TOTAL = 28
+TOTAL = 34
 G = "guides/siem-platforms/ibm-qradar.md"
 COMMON = "guides/siem-platforms/00-common-concepts.md"
 VAL = "syntax-reviewed, not console-tested"
@@ -196,13 +197,112 @@ def build(prs):
         ("Network hierarchy", "Local/remote, L2R/R2L flow direction, offense naming and magnitude derive from it. “A stale hierarchy calls your VPN pool an external attacker.”"),
     ], cols=2, h=3.6)
 
-    # 13 — Divider Part 3
+    # 13–18 — Concepts, with examples (expansion)
+    s = T.content_slide(prs, "Concepts: parsing and normalization in QRadar", SHORT, nxt(), TOTAL,
+        "Two jobs happen to every event before any rule sees it. Parsing cuts the raw payload into fields — this is the account, that is the source address, this is the result. Normalization gives those fields shared meaning: the account lands in the normalized username field, the address in sourceip, and the event type maps through the QID map to a low-level category rolling up to a high-level category. In QRadar the DSM does both jobs: it is the parser package plus the QID map for one source type. A field the DSM misses becomes a custom property in the DSM Editor — optimized properties are parsed at ingest and usable in rules but apply only to new events, while non-optimized ones parse at search time, work on history, and are slow. And an event matching no DSM mapping lands as unknown, searchable by payload but invisible to category rules. Why it matters: rules test categories — any authentication failure — instead of vendor codes, so one rule covers one behaviour across vendors and survives a vendor swap.",
+        f"{G} §4 + {COMMON} §B", purpose="DSM = parser + QID map")
+    T.flow(s, ["Raw payload", "DSM parses", "Normalized fields", "QID → category", "Rule / AQL"],
+           y=T.CONTENT_Y + 0.25, active=2, alt="From raw payload through DSM parsing and normalization to rules")
+    T.bullets(s, [
+        ("Parse — ", "cut fields faithfully first (house rule: parsing before normalization); preserve the raw payload."),
+        ("Normalize — ", "every vendor's “failed logon” gets the same QRadar label (a QID); QIDs roll up into categories such as Authentication. Rules test the category, so a vendor swap doesn't break them."),
+        ("Custom property — ", "a field the DSM misses, extracted in the DSM Editor; optimized = parsed at ingest, rule-usable, new events only; non-optimized = search-time, works on history, slow (U2's ProcessCommandLine)."),
+        ("Unknown — ", "no DSM mapping → “SIM Generic”: searchable by payload, invisible to category rules. A vendor format change can jump SIM Generic from 0.1% to 40% overnight — that jump is the alarm."),
+        ("Context — ", "hierarchy labels 203.0.113.9 remote (not VPN pool); relevance from asset weight. Enrichment = hierarchy + asset + reference data."),
+    ], y=T.CONTENT_Y + 2.05, size=16.5, gap=5)
+    T._text(s, T.MARGIN, T.CONTENT_Y + 5.05, T.CONTENT_W, 0.4,
+            "Why it matters: one rule per behaviour — test the category, not the vendor code, and the detection survives a vendor swap.",
+            size=16, color=T.MUTED)
+
+    _, brows = X.md_table(COMMON, "B. Parsing and normalization", 0)
+    bmap = {clean(r[0]): clean(r[2]).replace("*", "") for r in brows}
+    s = T.content_slide(prs, "DSM walkthrough: raw syslog to normalized event", SHORT, nxt(), TOTAL,
+        "Walk the Night Shift 4625 through the DSM, fact by fact — the table is the common-concepts mapping, QRadar column. The event kind becomes a QID for Windows Security 4625 rolling up to the Authentication category. The account, svc-backup, lands in normalized Username. The source address, 203.0.113.9, lands in Source IP. The failure result is carried by the low-level category — a login-failure category rolling up to Authentication, exact names vary by DSM so verify in your console — not by a vendor code your rule must memorise. The host, SRV-BACKUP01, is the log source. And the vendor ID is not thrown away: the QID plus the retained raw payload keep the original evidence. In AQL you read these back with QIDNAME, CATEGORYNAME and LOGSOURCENAME. Why it matters: U1 tests the authentication-failure category with username and sourceip — it never needs to know the vendor called this event 4625.",
+        f"{COMMON} §B + {G} §4", purpose="one 4625, fact by fact")
+    T.table(s, ["Fact", "In this event", "QRadar normalized"],
+            [["Event kind", "failed Windows logon", bmap["Event kind"]],
+             ["Account", "svc-backup", bmap["Account"]],
+             ["Source IP", "203.0.113.9", bmap["Source IP"]],
+             ["Result", "failure", bmap["Result"]],
+             ["Host", "SRV-BACKUP01", bmap["Host"]],
+             ["Vendor ID kept?", "4625", bmap["Vendor ID kept?"]]],
+            col_widths=[1.3, 1.6, 2.6], font=14, header_font=14.5, row_h=0.58,
+            alt="The 4625 event mapped fact by fact into QRadar normalized fields")
+    T._text(s, T.MARGIN, T.CONTENT_Y + 4.35, T.CONTENT_W, 1.0,
+            "Read back in AQL: QIDNAME(qid) · CATEGORYNAME(category) · LOGSOURCENAME(logsourceid) — raw payload retained alongside.\nWhy it matters: U1 tests category + username + sourceip; the vendor code 4625 is evidence, not logic.",
+            size=16.5, line_spacing=1.2)
+
+    u1aql_c = X.first_code(G, "U1 — Brute force")
+    s = T.content_slide(prs, "AQL anatomy: U1 line by line", SHORT, nxt(), TOTAL,
+        "Read U1's AQL top to bottom. SELECT names what comes back: username, sourceip, and a count of events aliased as failures. FROM events reads stored Ariel events — what systems reported — not flows. WHERE filters on the normalized category with CATEGORYNAME matching authentication failure, so the query is vendor-code free. GROUP BY username and sourceip collapses events into one row per account-and-source pair. HAVING keeps only pairs with at least ten failures in the 24-hour scan — a candidate list, not the building block's ten-in-ten-minutes test; a user with ten typos spread over a day matches here. ORDER BY puts the worst pair first, and LAST 24 HOURS bounds the scan: bound time first is the performance rule. Why it matters: this query calibrates thresholds retrospectively, but AQL has no join across event sets — the sequence, success after failures, lives in the CRE rule, and a saved AQL search is not a rule.",
+        f"{G} §5 U1 + §9", purpose="SELECT · FROM · WHERE · GROUP BY · HAVING · time window")
+    T.code_panel(s, "AQL · ibm-qradar.md §5 U1", u1aql_c,
+                 T.MARGIN, T.CONTENT_Y + 0.1, 7.2, 3.4, size=13.5)
+    T.bullets(s, [
+        ("SELECT — ", "fields + COUNT(*) AS failures."),
+        ("FROM events — ", "stored Ariel events, not flows."),
+        ("WHERE — ", "category filter, vendor-code free."),
+        ("GROUP BY — ", "one row per username + sourceip."),
+        ("HAVING ≥ 10 — ", "≥10 per pair in 24 hours, not in 10 minutes — candidates only; the 10-minute window lives in the building block."),
+        ("LAST 24 HOURS — ", "bound time first; worst pair first."),
+    ], x=T.MARGIN + 7.6, y=T.CONTENT_Y + 0.15, w=4.5, size=15.5, gap=6)
+    T._text(s, T.MARGIN, T.CONTENT_Y + 3.75, 7.2, 1.3,
+            "Sample in: 14× 4625-class events, svc-backup from 203.0.113.9, 02:10–02:13 → one row: svc-backup · 203.0.113.9 · failures 14.\nWhy it matters: AQL calibrates; the CRE sequence test detects (AQL has no JOIN across event sets — §5). A saved search is not a rule.",
+            size=16.5, line_spacing=1.2)
+    chip(s)
+
+    s = T.content_slide(prs, "Correlation: from events to offenses", SHORT, nxt(), TOTAL,
+        "Correlation is where event volume becomes incidents. The Custom Rules Engine evaluates rules in real time; a rule is tests plus responses. Building blocks are reusable test groups with no response — vocabulary that many rules share. An offense is the container a rule response creates, indexed on one chosen field; later firings with the same index value contribute to that offense instead of paging again. Night Shift, step by step: fourteen failed logons for svc-backup from 203.0.113.9 between 02:10 and 02:13 satisfy the building block — at least ten failures, same source IP and username, ten minutes. The success at 02:13 completes the sequence test. The rule responds with one offense indexed on source IP, because the attacker infrastructure is the pivot: one IP brute-forcing three accounts should be one offense, not three. Fifteen events, one offense, one story.",
+        f"{G} §5 + §6", purpose="14 fails + 1 success → 1 offense, not 15 alerts")
+    T.flow(s, ["14 failed logons\n02:10–02:13", "BB: ≥10 in 10m\nsame IP + user", "Success\n02:13", "Sequence rule\nfires", "1 offense\non 203.0.113.9"],
+           y=T.CONTENT_Y + 0.25, alt="Correlation: fourteen failures and a success become one offense")
+    T.bullets(s, [
+        ("CRE — ", "the Custom Rules Engine: real-time tests + responses over events and flows; AQL searches history, CRE decides now."),
+        ("Building block — ", "reusable tests, no response. Fix the definition once; every referencing rule improves."),
+        ("Offense — ", "one ticket per thing (here, the attacker IP). More alerts about the same IP are added to it instead of paging again."),
+        ("Indexed on source IP — ", "the attacker infrastructure is the pivot: one IP guessing three accounts = one offense — each account must still trip the ≥10 block; a spray needs a distinct-user count instead."),
+    ], y=T.CONTENT_Y + 2.05, size=17.5, gap=6)
+    T._text(s, T.MARGIN, T.CONTENT_Y + 4.85, T.CONTENT_W, 0.5,
+            "Why it matters: correlation turns 15 events into one incident an analyst can work — volume becomes a story.",
+            size=17.5, color=T.MUTED)
+
+    s = T.content_slide(prs, "The offense lifecycle and magnitude", SHORT, nxt(), TOTAL,
+        "An offense moves open, to assigned or follow-up, to closed with a closing reason — false positive, benign true positive, confirmed incident. Related offenses chain: same host, same user, one story. Magnitude orders the queue: severity, how bad the behaviour is; credibility, how much the source is trusted; relevance, how much the target matters — combined on a zero-to-ten scale, escalating at eight or above. Work Night Shift's U1 offense: severity high, because guessing was followed by success; credibility high, tuned Windows events rather than raw syslog; relevance high, a privileged service account on the backup server. Magnitude eight — top of the queue, escalated. Magnitude is an ordering, not a probability, and setting everything to maximum destroys the signal. Close reasons are data: false-positive-by-rule counted weekly is your tuning backlog, fixed in the building block or a guard — disabling the rule is not on the list.",
+        f"{G} §6 + §12", purpose="magnitude combines severity, credibility, relevance (0–10)")
+    T.chevrons(s, ["Open", "Assigned / follow-up", "Investigate (chained)", "Close with reason"],
+               y=T.CONTENT_Y + 0.15, active=2, alt="The offense lifecycle")
+    T.card_grid(s, [
+        ("Severity — how bad", "Guessing followed by success (U1 sequence) rates high; a lone failure would not."),
+        ("Credibility — trust", "How much the source is trusted: tuned Windows/EDR events outrank raw syslog. Set honestly — everything at max destroys the signal."),
+        ("Relevance — target", "How much the target matters: svc-backup is privileged; SRV-BACKUP01 is the backup server. A DC outranks a test VM."),
+    ], cols=3, y=T.CONTENT_Y + 1.6, h=2.3)
+    T._text(s, T.MARGIN, T.CONTENT_Y + 4.1, T.CONTENT_W, 1.2,
+            "Night Shift U1: high severity, credibility, relevance → magnitude 8 → escalate (≥8). An ordering, not a probability.\nWhy it matters: magnitude puts the offense that matters first; honest close reasons (FP / benign TP / confirmed) make next week's queue shorter. Tuning order: slide 26 (§6).",
+            size=17, line_spacing=1.2)
+
+    _, refrows = X.md_table(G, "7. Threat intelligence", 0)
+    s = T.content_slide(prs, "Reference sets and maps: TI that rules can use", SHORT, nxt(), TOTAL,
+        "Threat intelligence only helps if rules can test it. Reference data is QRadar's named, maintained lists that rule tests and AQL check membership against. A set is a list of values — the U3 pattern: TI Malicious IPs holds known-bad addresses, each entry carrying a TTL, thirty days for curated command-and-control, shorter for noisy feeds. The U3 rule tests destination IP in the set, destination not local, source not a research host — and responds with an offense indexed on the internal source. Night Shift at 02:19: SRV-BACKUP01 flows to 203.0.113.66 on port 443, the destination added to the set three days earlier with a thirty-day TTL — one offense on the internal host; repeat flows contribute, they do not re-page. Maps add context: user to department, user to known IPs, user to department plus manager plus location. Discipline keeps it honest: every set gets an owner, a TTL rationale and a named consumer, and orphans are deleted quarterly — stale entries are false positives waiting to happen.",
+        f"{G} §7 + §5 U3", purpose="named lists rules test membership against")
+    T.table(s, ["Type", "Shape", "Use"], [[clean(c) for c in r] for r in refrows],
+            col_widths=[1.2, 1.6, 2.6], y=T.CONTENT_Y + 0.05, font=14, header_font=14.5, row_h=0.55,
+            alt="QRadar reference data types: set, map, map of sets, table")
+    T.bullets(s, [
+        ("U3 worked: ", "02:19 flow SRV-BACKUP01 → 203.0.113.66:443; destination in TI: Malicious IPs (3d old, TTL 30d) → one offense."),
+        ("AQL reads the same lists: ", "REFERENCESETCONTAINS('TI: Malicious IPs', destinationip) — retro-check new feeds."),
+        ("Discipline: ", "owner + TTL rationale + named consumer per set; delete orphans quarterly."),
+    ], y=T.CONTENT_Y + 2.9, size=17, gap=5)
+    T._text(s, T.MARGIN, T.CONTENT_Y + 5.0, T.CONTENT_W, 0.4,
+            "Why it matters: update the list once; every rule and hunt sees it — indicators in data, not rules.",
+            size=16.5, color=T.MUTED)
+
+    # 19 — Divider Part 3
     divider(prs, nxt, 3, "Part 3 — Detection",
             "What you will learn: CRE anatomy, then U1, U2 and U3 as building blocks plus rules.",
             "Part three is detection. Two halves analysts confuse: CRE rules decide suspicion in real time and create offenses, while AQL searches stored Ariel data — a saved AQL search is not a rule. We will cover CRE anatomy, then the three shared detections. U1 pairs a threshold building block with a sequence rule. U2 starts by extracting the command line as a custom property. U3 matches destinations against a TTL'd reference set. All three are syntax-reviewed, not console-tested, and technique IDs follow the ATT&CK v20 pin.",
             f"{G} §5")
 
-    # 14 — CRE anatomy
+    # 20 — CRE anatomy
     s = T.content_slide(prs, "CRE anatomy: blocks are vocabulary", SHORT, nxt(), TOTAL,
         "The Custom Rules Engine evaluates event, flow, common and offense rules. A rule is tests plus responses. Test families in constant use: field and category tests, threshold tests counting the same field in a window, sequence tests where A is followed by B, reference-data tests, and stateful or absence-style tests. Building blocks are reusable test groups with no response — QRadar's macros. Blocks are vocabulary, rules are sentences: fix a definition in one block and every referencing rule improves. Responses create or contribute to an offense with a chosen indexing field. Disabling all responses except dispatch event is shadow mode — use it for every new rule's first week.",
         f"{G} §5 (CRE anatomy)")
@@ -215,7 +315,7 @@ def build(prs):
     ], cols=4, y=T.CONTENT_Y + 1.5, h=2.85)
     chip(s)
 
-    # 15 — U1 spec + AQL
+    # 21 — U1 spec + AQL
     u1aql = X.first_code(G, "U1 — Brute force")
     assert len(u1aql.split("\n")) <= 18
     s = T.content_slide(prs, "U1: brute force → success (T1110.001)", SHORT, nxt(), TOTAL,
@@ -229,7 +329,7 @@ def build(prs):
                  T.MARGIN, T.CONTENT_Y + 2.5, T.CONTENT_W, 2.35, size=13.5)
     chip(s)
 
-    # 16 — U1 io
+    # 22 — U1 io
     s = T.content_slide(prs, "U1: sample in, expected out", SHORT, nxt(), TOTAL,
         "Sample input: twelve 4625-class events for svc-backup from 203.0.113.9 in four minutes, then one 4624-class success from the same pair. Expected output: one offense on 203.0.113.9 containing the success plus the contributing failures, with magnitude elevated by the sequence. False positives are stale saved credentials retrying then succeeding, service accounts with rotated passwords, and NAT or VPN egress aggregating users — grouping on username plus source mitigates that last one. Tuning: threshold ten to fifteen, window ten to thirty minutes for slow guessing, a privileged-account variant at five, and exclusions inside the block, never by disabling the rule.",
         f"{G} §5 U1")
@@ -241,7 +341,7 @@ def build(prs):
     ], cols=4, h=3.4)
     chip(s)
 
-    # 17 — U2
+    # 23 — U2
     u2 = X.first_code(G, "U2 — Shadow-copy")
     s = T.content_slide(prs, "U2: shadow-copy deletion (T1490)", SHORT, nxt(), TOTAL,
         "U2 is a single-event detection, but first you must extract the command line, because many Windows DSMs do not normalize it. Step one creates the ProcessCommandLine custom property in the DSM Editor, optimized, because a production rule test depends on it — and optimized properties apply only to events after deployment. Step two builds BB Process Shadow Copy Deletion matching vssadmin, wmic, bcdedit and Win32 ShadowCopy patterns, guarded against backup admins. Step three is the rule: an offense indexed on destination IP, the host at risk, severity critical, with the host added to a ransomware-suspects watchlist for seven days. Sample input is svc-backup on SRV-BACKUP01 running vssadmin delete shadows.",
@@ -262,7 +362,7 @@ def build(prs):
             size=16.5, color=T.MUTED, line_spacing=1.25)
     chip(s)
 
-    # 18 — U3
+    # 24 — U3
     u3 = X.first_code(G, "U3 — Outbound")
     s = T.content_slide(prs, "U3: connection to a known-bad IP (T1071)", SHORT, nxt(), TOTAL,
         "QRadar U3 is an IP match. Step one is the reference set TI Malicious IPs, with per-feed TTL — thirty days for curated C2, shorter for noisy feeds — populated by feeds or APIs, never hand-maintained. Step two is a common rule: destination IP in the set, destination not local per the network hierarchy, guarded against TI research hosts. The response indexes the offense on source IP, the internal host to contain, severity high, and adds the source to a TI-contact watchlist for twenty-four hours. Sample input: 10.0.5.23 to 203.0.113.66 on port 443, the destination added three days ago with a thirty-day TTL. Repeat flows contribute; they do not re-page.",
@@ -277,13 +377,13 @@ def build(prs):
     ], x=T.MARGIN + 7.8, y=T.CONTENT_Y + 0.15, w=4.3, size=16, gap=7)
     chip(s)
 
-    # 19 — Divider Part 4
+    # 25 — Divider Part 4
     divider(prs, nxt, 4, "Part 4 — Operations",
             "What you will learn: offense indexing, magnitude, TI, UEBA, AQL hunts and SOAR.",
             "Part four is operations. The centre is the offense: indexing decides what one offense is about, and magnitude — relevance plus severity plus credibility — orders triage. Then threat intelligence through reference data with TTLs, honest UEBA limits including a divested product you must not build on, AQL hunting with three starter hunts, and QRadar SOAR as a separate on-premises product. The tuning order matters throughout: disabling the rule is never on the list.",
             f"{G} §6–§11")
 
-    # 20 — Offenses & magnitude
+    # 26 — Offenses & magnitude
     s = T.content_slide(prs, "Offense indexing is the design decision", SHORT, nxt(), TOTAL,
         "A rule response creating an offense indexes it on one field; later firings with the same index value contribute instead of creating new offenses. Index on source IP for attacker-infrastructure stories, destination or host for assets at risk, username for account compromise across hosts. Wrong indexing is QRadar's most common design error, so ask per rule: if this fires fifty times in an hour, what single thing should one offense be about? Magnitude combines relevance, severity and credibility on a zero-to-ten scale; it is an ordering, not a probability. Tuning runs in order — read the events, fix the block, add a guard, check hierarchy and indexing, shadow-mode, annotate. Disabling the rule is not on the list.",
         f"{G} §6")
@@ -295,7 +395,7 @@ def build(prs):
         ("Tuning order", "Read events → fix block → FP guard → hierarchy/indexing → shadow a week → annotate. “Disable the rule” is not on it."),
     ], cols=3, y=T.CONTENT_Y + 1.55, h=3.2)
 
-    # 21 — TI + UEBA
+    # 27 — TI + UEBA
     s = T.content_slide(prs, "Threat intelligence and UEBA, honestly", SHORT, nxt(), TOTAL,
         "Threat intelligence has three consumption paths: reference sets via API, the Threat Intelligence app with STIX and TAXII feeds, and IBM X-Force feeds — but X-Force Threat Intelligence was divested in 2024 with a 31 August 2026 end-of-life date, so verify current status before building on it. Reference data — sets, maps, maps of sets, tables — is the substrate, and TTLs keep indicators honest. For UEBA, separate two stories: QRadar Advisor with Watson was divested with the same end-of-life date; do not build new workflows on it. The UBA app risk-scores users, but identity reconciliation is a prerequisite and scores never page alone.",
         f"{G} §7–§8")
@@ -305,7 +405,7 @@ def build(prs):
     ], cols=2, h=3.4)
     T.caution_badge(s, T.W - T.MARGIN - 2.1, T.CONTENT_Y + 3.75)
 
-    # 22 — Hunting
+    # 28 — Hunting
     anatomy = X.first_code(G, "AQL anatomy")
     hunts = hunts_pick(X.first_code(G, "Six hunts to start with"), ["H2", "H5", "H6"])
     s = T.content_slide(prs, "Hunting with AQL: H2, H5, H6", SHORT, nxt(), TOTAL,
@@ -320,7 +420,7 @@ def build(prs):
             size=16, color=T.MUTED, line_spacing=1.25)
     chip(s)
 
-    # 23 — SOAR
+    # 29 — SOAR
     s = T.content_slide(prs, "QRadar SOAR: a separate on-prem product", SHORT, nxt(), TOTAL,
         "IBM QRadar SOAR, of Resilient heritage, is a separate on-premises product: cases, playbooks and integrations. SaaS SOAR editions were divested and reached end of life on 14 April 2026; on-premises SOAR stayed with IBM. Confusing the two is the most common QRadar planning error since 2024. The flow runs rule response to offense, magnitude-based escalation to a case, playbook enrichment, analyst approval for containment, and a closure reason that feeds SIEM tuning. In the U2 sketch, magnitude eight or above escalates; the playbook presents one approval — isolate host — with a fifteen-minute SLA. Automate enrichment, gate isolation, never auto-close a ransomware-precursor case.",
         f"{G} §11")
@@ -333,13 +433,13 @@ def build(prs):
     ], y=T.CONTENT_Y + 3.1, size=19)
     T.caution_badge(s, T.W - T.MARGIN - 2.1, T.CONTENT_Y + 0.12)
 
-    # 24 — Divider Part 5
+    # 30 — Divider Part 5
     divider(prs, nxt, 5, "Part 5 — Night Shift",
             "What you will learn: four offenses chaining into one incident, contained in order.",
             "Part five replays Night Shift with canonical facts. At 02:10 brute force against svc-backup begins from 203.0.113.9; fourteen failures land by 02:13, then a success. The U1 offense fires at 02:14 with magnitude eight. LSASS access chains in at 02:16, U2 fires at 02:17, and U3 confirms egress to 203.0.113.66 at 02:19. Watch indexing and chaining do their work: four offenses, one incident.",
             f"{G} §12")
 
-    # 25 — Timeline
+    # 31 — Timeline
     s = T.content_slide(prs, "Night Shift timeline", SHORT, nxt(), TOTAL,
         "At 02:14 the U1 offense is indexed on 203.0.113.9 with magnitude eight — sequence severity, credible sources, a privileged account on the backup server. Events show fourteen failures from 02:10 to 02:13, then success at 02:13 against SRV-BACKUP01, and the hierarchy correctly labels the source remote, not VPN pool. At 02:16 the LSASS offense chains in on the host, linked by shared host and user, and magnitude rises. At 02:17 U2 fires critical. At 02:19 U3 confirms the flow to 203.0.113.66 on port 443, and H6 shows 2.3 megabytes out — staging volume, not bulk exfiltration.",
         f"{G} §12")
@@ -355,7 +455,7 @@ def build(prs):
             "Host SRV-BACKUP01 (10.0.5.23) · attacker 203.0.113.9 · 14 failures 02:10–02:13 · success 02:13.",
             size=17, color=T.MUTED)
 
-    # 26 — Pivots, containment, closure
+    # 32 — Pivots, containment, closure
     pivot = X.first_code(G, "12. Worked investigation")
     s = T.content_slide(prs, "Night Shift: pivots, containment, closure", SHORT, nxt(), TOTAL,
         "Pivots run on username svc-backup over seven days — normally it authenticates only from the backup server, so tonight is the sole anomaly — and on process creations since 02:00 on the host. Containment one disables and resets svc-backup through SOAR approval: a guessed service-account password is compromised until rotated everywhere. Containment two isolates SRV-BACKUP01 and adds 203.0.113.9 to Blocklist Perimeter with a thirty-day TTL, so perimeter enforcement and future contact offenses trigger from reference data. H6 shows 2.3 megabytes out pre-isolation: staging, not bulk exfiltration. Closure: offenses closed confirmed incident, the privileged U1 variant lowered to five, H8 scheduled weekly. Four offenses, one chained incident.",
@@ -372,7 +472,7 @@ def build(prs):
             size=16, line_spacing=1.25)
     chip(s)
 
-    # 27 — Roadmap + pitfalls + register + migration (merged 26+27)
+    # 33 — Roadmap + pitfalls + register + migration (merged)
     s = T.content_slide(prs, "Roadmap, pitfalls, accuracy register, migration", SHORT, nxt(), TOTAL,
         "The roadmap runs eight weeks: Phase 0 settles the on-premises track, tenancy, naming and EPS sizing on peaks; Phase 1 lands tier-one sources with parsing validated; Phase 2 builds core building blocks and shadow-modes U1 to U3; Phase 3 promotes rules and wires TI feeds; Phase 4 adds SOAR escalation and reporting. Top pitfalls: four hundred offenses for one spray means wrong indexing; a brute-force rule that never fires means coalescing or category misses; AQL timeouts mean unbounded non-optimized regex; an external attacker that is your VPN means a stale hierarchy. The accuracy register repeats the ownership facts from slide two. Migration exports detection ideas, reference data with TTLs and tuning history — syntax is cheap to rewrite; knowing why threshold ten is not.",
         f"{G} §13–§15 + Things that change")
@@ -388,7 +488,7 @@ def build(prs):
             alt="QRadar pitfalls, accuracy register and migration")
     T.caution_badge(s, T.W - T.MARGIN - 2.1, T.CONTENT_Y + 4.85)
 
-    # 28 — Interview + closing
+    # 34 — Interview + closing
     s = T.content_slide(prs, "Interview angles and closing", SHORT, nxt(), TOTAL,
         "Practise these aloud. Offense versus alert? An offense is an indexed, magnitude-scored container: repeat firings contribute to one offense instead of paging repeatedly, and related offenses chain into one incident. Building block versus rule? A block is reusable tests with no response; a rule adds responses — blocks are vocabulary, rules are sentences. You inherit two thousand open offenses — first week? Triage by magnitude and age, close stale noise with honest reasons, fix top noisy rules at block level, verify hierarchy and source health, and re-index fragmenters. Never mass-close without reasons: you would delete the tuning evidence. Then practise with the QRadar rule pack, ten implementations.",
         f"{G} §5–§6, §15 + presentations/DESIGN.md §4.6")
