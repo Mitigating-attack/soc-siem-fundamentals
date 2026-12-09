@@ -40,6 +40,7 @@ Start with the [**learning path**](guides/start-here.md) — it orders the guide
 | 07 | [Detection Rules Explained](guides/07-detection-rules-explained.md) | Rule anatomy and types, the rule lifecycle, false positives and tuning. |
 | 08 | [Analytical Rules & Use Cases](guides/08-analytical-rules-and-use-cases.md) | Use cases, cross-platform rule naming, default vs custom rules, fine-tuning. |
 | 09 | [SIEM Platforms](guides/siem-platforms/README.md) | Implementation guides for Google SecOps (+SOAR), IBM QRadar, FortiSIEM and Wazuh on one comparable template — architecture, integration, parsing, detection languages with worked examples, TI, UEBA, hunting, SOAR, roadmaps and migration. |
+| 21 | [Thales: Key Management & HSMs](guides/thales/README.md) | Fundamentals-first course on cryptography, HSMs and Thales CipherTrust Manager + Luna: key lifecycle, KMIP/PKCS#11, nine use cases (TDE, TLS, PKI, BYOK/HYOK, payments, backups), implementation with SIEM monitoring and three worked detections, troubleshooting and interview prep. |
 
 ## The rule packs — 137 explained detections + platform implementations
 
@@ -70,7 +71,7 @@ New here? Follow [**Start Here — Your Learning Path**](guides/start-here.md): 
 
 ## Companion material
 
-- **Presentations** ([`presentations/`](presentations/README.md)): slide decks (PPTX + PDF, speaker notes sourced to the guides) teaching the SIEM Platforms section — Deck 00, *Four SIEMs, One Job*, is live; seven more decks are planned in reviewed batches.
+- **Presentations** ([`presentations/`](presentations/README.md)): slide decks (PPTX + PDF, speaker notes sourced to the guides) teaching the SIEM Platforms and Thales sections — Decks 00–09 are live; the Thales decks (08–09) ship with v1.3.0.
 - **SOC Interview Playbook** (sister repo): 100 interview Q&A built on these fundamentals.
 - **@redteamrevolution** (Instagram / YouTube / Facebook): a daily SOC series and Daily Threat Brief that teach from this material.
 
