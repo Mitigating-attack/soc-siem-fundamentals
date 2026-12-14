@@ -9,6 +9,10 @@
 
 A vendor-neutral training series that teaches security operations from zero — no prior SOC experience assumed. Written for beginners and aspiring SOC analysts who want to understand *why* things work, not just memorise commands.
 
+**156 explained detection rules** (Windows, Linux, firewall, WAF, Entra ID, Azure, Active Directory, email phishing, EDR/ransomware) with **MITRE ATT&CK** mapping, log sources, fields and false positives — plus **20 validated Sigma rules** you can convert to Splunk, Microsoft Sentinel or Elastic, and SIEM implementation guides for **IBM QRadar, Google SecOps, FortiSIEM and Wazuh**. New rules are added weekly.
+
+> ⭐ **If this helps your SOC learning, star the repo** — it is how other analysts find it. 📥 **Download the latest release** (PDF decks + Sigma bundle) from the [Releases page](https://github.com/Mitigating-attack/soc-siem-fundamentals/releases). Interview prep lives in the sister repo: [SOC Interview Playbook — 100 Q&A with the trap in each](https://github.com/Mitigating-attack/soc-interview-playbook).
+
 ## Quick start
 
 1. **Learn:** follow the [learning path](guides/start-here.md) — guides first, then rule packs in order.
