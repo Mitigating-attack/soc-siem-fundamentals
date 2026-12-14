@@ -124,6 +124,14 @@ A note on vocabulary used in this pack. The **envelope sender** (`MAIL FROM`, al
 - **MITRE ATT&CK:** T1586.002 — Compromise Accounts: Email Accounts; T1566 — Phishing; T1078.004 — Valid Accounts: Cloud Accounts.
 - **False positives:** Marketing sends, HR announcements, application notifications, and mailing-list explosions. Exclude approved bulk-sending accounts and platforms explicitly, and baseline by account role — the rule is about *deviation from that account's own normal*, not about volume alone.
 
+## 16. Email security gateway attacked through crafted message headers
+
+- **Detects:** An inbound message whose headers are built to attack the gateway itself — oversized, duplicated, or control-character-bearing header fields, or header values carrying encoded command or script fragments — followed closely by the gateway's scanning engine crashing, restarting, spawning an unexpected process, or logging a system-level error.
+- **Why it matters:** The gateway parses every message before anyone reads it, so a parsing flaw there needs no click and no account. In December 2026 a code-injection flaw in a major vendor's secure email gateway anti-spam engine (CVE-2026-131530, added to CISA's Known Exploited Vulnerabilities catalog on 9 December 2026) let one crafted email run commands with root privileges on the gateway, regardless of its configuration. The device bought to stop attacks became the entry point.
+- **Log source & key fields:** Secure email gateway message and system logs, kept off the appliance where possible. Fields: `message_id`, `source_ip`, header names and sizes, `engine_version`, `action`, `timestamp`, plus gateway service restart and process events. Alert on anomalous header structure from a first-seen sender, and treat any scanning-engine crash, restart, or unexpected child process within minutes of such a message as high severity until cleared.
+- **MITRE ATT&CK:** T1190 — Exploit Public-Facing Application.
+- **False positives:** Broken bulk senders and mailing-list software can produce malformed headers, and engines restart during updates. The header anomaly alone is a low-severity hunt signal; it becomes an incident when it pairs with engine instability or a system change on the gateway, and update windows explain restarts only when a change ticket matches.
+
 ## Implementing these rules
 
 Every rule above is written against normalized fields (Guide 04), so the

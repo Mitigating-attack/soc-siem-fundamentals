@@ -1,7 +1,7 @@
 # Rules Index
 
 Stable, citable IDs for every explained detection in this repository. Cite a rule as e.g. `SOC-WIN-007` in tickets, reports, and pull requests; IDs never change when titles are edited. MITRE ATT&CK IDs pin **ATT&CK v20** throughout (ATT&CK v19 revoked the T1562 Impair Defenses family into Defense Impairment, TA0112, and v20 carries the new IDs: T1070.001 → T1685.005, T1070.002 → T1685.006, T1562.001 → T1685, T1562.002 → T1685.001, T1562.004 → T1686, T1562.007 → T1686.001, T1562.008 → T1685.002, T1562.012 → T1685.004; packs, index and Sigma files all carry the v20 IDs).
-**Total: 153 platform-neutral detections across 11 packs, plus 44 platform implementations in 4 dialect packs (counted separately — translations, not new detections).**
+**Total: 156 platform-neutral detections across 11 packs, plus 44 platform implementations in 4 dialect packs (counted separately — translations, not new detections).**
 
 ## Windows (`rules/windows.md`)
 
@@ -56,6 +56,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-FW-010 | Beaconing (regular callbacks to an external host) | T1071.001 |
 | SOC-FW-011 | VPN login anomalies | T1110.001, T1078 |
 | SOC-FW-012 | Firewall or collector stops sending logs | T1685 |
+| SOC-FW-013 | Security management console acted on without an admin login | T1190, T1133 |
 
 ## WAF & Web Application (`rules/waf-web-application.md`)
 
@@ -73,6 +74,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-WAF-010 | API abuse (BOLA / broken object-level authorization) | T1005, T1190 |
 | SOC-WAF-011 | Sensitive file probing | T1083, T1005 |
 | SOC-WAF-012 | WAF rule disabled or switched to detection-only mode | T1686 |
+| SOC-WAF-013 | Development server exposed to an untrusted network | T1190, T1059.007 |
 
 ## Microsoft Entra ID (`rules/entra-id.md`)
 
@@ -169,6 +171,7 @@ Stable, citable IDs for every explained detection in this repository. Cite a rul
 | SOC-EMAIL-013 | BEC payment-request language | T1566, T1657, T1036 |
 | SOC-EMAIL-014 | Mailbox forwarding rule created (Exchange / Entra) | T1114.003, T1098.002 |
 | SOC-EMAIL-015 | Mass-mailing from a single account | T1586.002, T1566, T1078.004 |
+| SOC-EMAIL-016 | Email security gateway attacked through crafted message headers | T1190 |
 
 ## Email & Phishing: India Lures (`rules/email-phishing-india-lures.md`)
 

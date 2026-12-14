@@ -98,6 +98,14 @@
 - **MITRE ATT&CK:** T1685 — Disable or Modify Tools (the v20 Defense Impairment technique covering tampered logging agents and sensors; a source that stops sending logs has lost the telemetry this technique protects).
 - **False positives:** Planned maintenance and network outages. Correlate with the change calendar; anything unplanned is treated as an incident until proven otherwise.
 
+## 13. Security management console acted on without an admin login
+
+- **Detects:** A firewall, VPN, or network-security management console carrying out a privileged action — a configuration change, a new administrator, a new SSH key, or a command execution — with no matching successful administrator login from the same source shortly before it, or with the action arriving from a source that is not on the console's trusted-host list.
+- **Why it matters:** The management plane controls every device behind it, so one bypass there outweighs one compromised firewall. In December 2026 an improper-authentication flaw in a widely used firewall manager (CVE-2026-147577, added to CISA's Known Exploited Vulnerabilities catalog on 10 December 2026) let an unauthenticated remote attacker run commands on the console that manages the whole firewall estate. Patching closes the hole; this rule catches the attempt and any console still exposed.
+- **Log source & key fields:** Management-console audit and system logs, plus network logs for connections to the console. Fields: `source_ip`, `admin_user`, `action`, `object_changed`, `auth_result`, `timestamp`. Alert on a privileged `action` with no preceding successful `auth_result` for that source in a short window, on any admin action from outside the trusted-host list, and on new keys or accounts appearing in temporary or staging locations the vendor flags as indicators.
+- **MITRE ATT&CK:** T1190 — Exploit Public-Facing Application; T1133 — External Remote Services.
+- **False positives:** Automation and orchestration tools that push configuration through an API token rather than an interactive login, and administrators working from a new jump host. Allowlist those by service identity and source together, and require a change ticket for interactive admin actions outside the trusted-host list.
+
 ## Implementing these rules
 
 Every rule above is written against normalized fields (Guide 04), so the

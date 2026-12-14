@@ -98,6 +98,14 @@
 - **MITRE ATT&CK:** T1686 — Disable or Modify System Firewall (a WAF is the web tier's firewall; disabling it or dropping it to detection-only impairs that control).
 - **False positives:** Legitimate tuning during troubleshooting or a false-positive investigation. Require a change ticket; anything outside a change window is high severity, and the change should have an expiry time after which blocking is restored.
 
+## 13. Development server exposed to an untrusted network
+
+- **Detects:** A front-end or application development server (the kind that serves a work-in-progress build with hot reload) answering requests from outside the developer's own machine or trusted network — especially requests carrying encoded paths, traversal sequences, or module identifiers that break out of the files the server was meant to serve, followed by the dev-server process starting a shell or other child process.
+- **Why it matters:** Dev servers are built for speed, not exposure, and they run on machines holding source code, cloud logins, and signing keys. In December 2026 attackers were observed exploiting network-exposed Vite dev servers (CVE-2026-140097, added to CISA's Known Exploited Vulnerabilities catalog on 11 December 2026) to read files and run code with no login, then installing a remote-access implant. Production sites were not the target — the exposed dev machine was.
+- **Log source & key fields:** Web access logs from the dev server, firewall/flow logs showing who can reach it, and endpoint process logs. Fields: `destination_port`, `source_ip`, `uri`, `status_code`, `process_name`, `parent_process`, `command_line`. Alert on any non-local source reaching a known dev-server port, on request paths containing encoded traversal or virtual-module markers, and on the dev-server process spawning a shell, downloader, or other unexpected child.
+- **MITRE ATT&CK:** T1190 — Exploit Public-Facing Application; T1059.007 — Command and Scripting Interpreter: JavaScript.
+- **False positives:** Deliberate LAN testing on a phone or second device, and approved preview tunnels for sharing work in progress. Keep an inventory of approved exposures with an owner and an expiry; anything reachable from the internet, or still exposed after its expiry, is high severity.
+
 ## Implementing these rules
 
 Every rule above is written against normalized fields (Guide 04), so the
