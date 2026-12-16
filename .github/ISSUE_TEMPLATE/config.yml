@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Discussions
+    url: https://github.com/Mitigating-attack/soc-siem-fundamentals/discussions
+    about: Questions and ideas that are not a rule request or correction
