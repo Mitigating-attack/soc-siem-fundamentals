@@ -1,0 +1,31 @@
+// Application consent that grants mail or file permissions
+// Source Sigma: out/sigma-upstream/azure_app_consent_mail_or_file_permissions.yml (id b9be91d5-9057-4d89-87de-e2af2035c861)
+// Status: hand-written YARA-L 2.0. Syntax-reviewed only. NOT compiled or tested on a live Google SecOps tenant.
+// Assumptions to check against your AZURE_AD_AUDIT data:
+//   1. OperationName lands in metadata.product_event_type.
+//   2. A failed consent sets security_result.action to BLOCK or FAIL.
+//   3. ConsentAction.Permissions (from TargetResources[].modifiedProperties[]) lands in a target resource label.
+//      This is the least portable line. If your parser drops modifiedProperties, delete the scope line and
+//      review the scopes by hand during triage.
+// "Mail.Read" also matches Mail.ReadBasic (lower risk) and Mail.ReadWrite.
+rule secops_entra_app_consent_mail_file_scopes {
+  meta:
+    author = "SOC & SIEM Fundamentals"
+    description = "User or admin consented to an application that requests mail or file access scopes"
+    severity = "Medium"
+    mitre_attack_technique = "T1528"
+    status = "experimental - not tested on a live tenant"
+
+  events:
+    $e.metadata.log_type = "AZURE_AD_AUDIT"
+    $e.metadata.product_event_type = "Consent to application"
+    not $e.security_result.action = "BLOCK"
+    not $e.security_result.action = "FAIL"
+    $e.target.resource.attribute.labels["ConsentAction.Permissions"] = /(Mail\.Read|Mail\.Send|MailboxSettings\.ReadWrite|Files\.Read\.All|Files\.ReadWrite\.All|Sites\.Read\.All|EWS\.AccessAsUser\.All)/ nocase
+
+  outcome:
+    $risk_score = 60
+
+  condition:
+    $e
+}

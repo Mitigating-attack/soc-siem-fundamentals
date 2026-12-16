@@ -1,43 +1,51 @@
-title: Entra ID / Exchange Mailbox Forwarding Rule Created
+title: Exchange Online Mailbox Forwarding Rule Created
 id: 4e0633a8-ed0a-4a04-bbfd-f15dcfb7de5d
 status: test
 description: |
-    Detects creation of a mailbox forwarding or inbox rule that forwards
-    mail externally (Exchange audit: New-InboxRule / Set-Mailbox with
-    forwarding). Implements Rule 12 of rules/entra-id.md and Rule 13 of
+    Detects creation or modification of an inbox rule, or a mailbox
+    forwarding setting, that forwards or redirects mail (Exchange Online
+    cmdlets New-InboxRule / Set-InboxRule / Set-Mailbox with forwarding
+    parameters). Implements Rule 12 of rules/entra-id.md and Rule 13 of
     rules/email-phishing.md. Attackers add silent forwarding after
     mailbox compromise to keep reading mail after a password reset.
+    These cmdlets are recorded in the Microsoft 365 Unified Audit Log
+    (Exchange workload), not in Entra ID audit logs. Parameters is a list
+    of Name/Value pairs; map it so parameter names are searchable.
 references:
     - https://attack.mitre.org/techniques/T1114/003/
+    - https://learn.microsoft.com/en-us/purview/audit-log-activities#exchange-mailbox-activities
     - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/entra-id.md
 author: Mitigating-attack
 date: 2026/12/09
+modified: 2026/12/16
 logsource:
-    product: azure
-    service: auditlogs
+    product: m365
+    service: audit
 detection:
     selection:
-        operationName:
+        Operation:
             - 'New-InboxRule'
             - 'Set-InboxRule'
             - 'Set-Mailbox'
     filter_forwarding:
-        modifiedProperties|contains:
+        Parameters|contains:
             - 'ForwardTo'
             - 'ForwardAsAttachmentTo'
             - 'RedirectTo'
             - 'ForwardingSmtpAddress'
+            - 'ForwardingAddress'
             - 'DeliverToMailboxAndForward'
     condition: selection and filter_forwarding
 fields:
-    - initiatedBy.user.userPrincipalName
-    - targetResources
-    - operationName
+    - UserId
+    - ClientIP
+    - Operation
+    - Parameters
 level: high
 tags:
     - attack.collection
-    - attack.persistence
     - attack.t1114.003
 falsepositives:
     - Legitimate forwarding set up by administrators during migrations or role changes
+    - Set-Mailbox that removes forwarding (ForwardingSmtpAddress set to $null) still contains the parameter name
     - External forwarding should be blocked by policy in most tenants; alert on any success

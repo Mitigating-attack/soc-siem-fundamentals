@@ -58,7 +58,7 @@ description: |
 references:
     - https://attack.mitre.org/techniques/T1136/001/
     - https://attack.mitre.org/techniques/T1098/
-    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/main/rules/windows.md
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/windows.md
 author: Mitigating-attack
 date: 2026/12/09
 correlation:

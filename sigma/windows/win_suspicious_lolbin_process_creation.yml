@@ -10,7 +10,7 @@ description: |
 references:
     - https://attack.mitre.org/techniques/T1218/
     - https://attack.mitre.org/techniques/T1059/001/
-    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/main/rules/windows.md
+    - https://github.com/Mitigating-attack/soc-siem-fundamentals/blob/master/rules/windows.md
 author: Mitigating-attack
 date: 2026/12/09
 logsource:

@@ -1,0 +1,28 @@
+// LSASS process access with credential-dumping access masks (Sysmon Event ID 10)
+// Source Sigma: soc-siem-fundamentals/sigma/windows/win_lsass_process_access.yml (id 8c3446b1-5acd-4696-a1e4-12bb7684d331)
+// Status: hand-written YARA-L 2.0. Syntax-reviewed only. NOT compiled or tested on a live Google SecOps tenant.
+// Requires Sysmon with a ProcessAccess (EID 10) config that includes lsass.exe as a target.
+// Assumption to check: the Sysmon parser maps EID 10 to PROCESS_OPEN and keeps GrantedAccess in
+// additional.fields["GrantedAccess"]. If GrantedAccess is not mapped, remove that line. The result is then
+// the broader rule 5 in rules/google-secops.md, and you must rely on the allowlist.
+rule secops_win_lsass_process_access_masks {
+  meta:
+    author = "SOC & SIEM Fundamentals"
+    description = "Process opened lsass.exe with an access mask used by credential-dumping tools"
+    severity = "Critical"
+    mitre_attack_technique = "T1003.001"
+    status = "experimental - not tested on a live tenant"
+
+  events:
+    $e.metadata.event_type = "PROCESS_OPEN"
+    $e.target.process.file.full_path = /\\lsass\.exe$/ nocase
+    $e.additional.fields["GrantedAccess"] = /^0x(1010|1410|1438|143a|147a|1fffff)$/ nocase
+    not $e.principal.process.file.full_path = /\\(csrss|wininit|services|lsaiso)\.exe$/ nocase
+
+  outcome:
+    $risk_score = 95
+    $source_image = $e.principal.process.file.full_path
+
+  condition:
+    $e
+}

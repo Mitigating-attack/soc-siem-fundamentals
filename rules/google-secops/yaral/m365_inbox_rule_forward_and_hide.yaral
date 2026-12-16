@@ -1,0 +1,35 @@
+// Inbox rule that forwards mail AND hides it from the mailbox owner (BEC pattern)
+// Source Sigma: out/sigma-upstream/microsoft365_inbox_rule_forwarding_with_hiding_action.yml (id ea90afe5-74f9-450e-bc55-100f52f538f6)
+// Status: hand-written YARA-L 2.0. Syntax-reviewed only. NOT compiled or tested on a live Google SecOps tenant.
+// Assumption to check: the OFFICE_365 parser puts New-/Set-InboxRule parameters under additional.fields keyed by
+// parameter name. If your parser puts them somewhere else, change the six additional.fields lines and leave the logic as it is.
+rule secops_m365_inbox_rule_forward_and_hide {
+  meta:
+    author = "SOC & SIEM Fundamentals"
+    description = "Exchange Online inbox rule forwards or redirects mail and also hides it (delete, mark read or move)"
+    severity = "High"
+    mitre_attack_technique = "T1114.003"
+    status = "experimental - not tested on a live tenant"
+
+  events:
+    $e.metadata.log_type = "OFFICE_365"
+    $e.metadata.product_event_type = /^(New-InboxRule|Set-InboxRule)$/ nocase
+    (
+      $e.additional.fields["ForwardTo"] != "" or
+      $e.additional.fields["ForwardAsAttachmentTo"] != "" or
+      $e.additional.fields["RedirectTo"] != ""
+    )
+    (
+      $e.additional.fields["DeleteMessage"] = /^true$/ nocase or
+      $e.additional.fields["SoftDeleteMessage"] = /^true$/ nocase or
+      $e.additional.fields["MarkAsRead"] = /^true$/ nocase or
+      $e.additional.fields["MoveToFolder"] != ""
+    )
+
+  outcome:
+    $risk_score = 85
+    $principal_user = $e.principal.user.userid
+
+  condition:
+    $e
+}

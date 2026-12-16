@@ -1,0 +1,23 @@
+// Windows Security audit log cleared (Event ID 1102)
+// Source Sigma: soc-siem-fundamentals/sigma/windows/win_audit_log_cleared.yml (id 9ac24650-994d-4d10-84e3-5c5be0f2c099)
+// Status: hand-written YARA-L 2.0. Syntax-reviewed only. NOT compiled or tested on a live Google SecOps tenant.
+// Restricted to WINEVTLOG so that event ID 1102 from other channels or products does not match.
+// Assumption to check: your Windows parser keeps the event ID as the string "1102" in metadata.product_event_type.
+rule secops_win_security_audit_log_cleared {
+  meta:
+    author = "SOC & SIEM Fundamentals"
+    description = "Windows Security audit log cleared (Event ID 1102)"
+    severity = "High"
+    mitre_attack_technique = "T1685.005"
+    status = "experimental - not tested on a live tenant"
+
+  events:
+    $e.metadata.log_type = "WINEVTLOG"
+    $e.metadata.product_event_type = "1102"
+
+  outcome:
+    $risk_score = 85
+
+  condition:
+    $e
+}
