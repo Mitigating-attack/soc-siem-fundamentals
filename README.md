@@ -21,6 +21,19 @@ A vendor-neutral training series that teaches security operations from zero — 
 
 One full example — LSASS credential dumping (`SOC-WIN-007`, [Windows pack Rule 7](rules/windows.md)): a process opens LSASS with memory-read access (Sysmon Event ID 10, `GrantedAccess` 0x1010/0x1410…), the step every credential-dumping tool must take. Its Sigma version is [`sigma/windows/win_lsass_process_access.yml`](sigma/windows/win_lsass_process_access.yml), validated with `sigma check` (0 errors, 0 issues).
 
+## Coverage and testing status (honest labels)
+
+| Content | Count | Status |
+|---|---:|---|
+| Explained detection rules | 156 | Reviewed explanations, MITRE mapping, false positives |
+| Sigma rules | 20 | CI `sigma check` passing (syntax/conventions; not live-fire tested) |
+| Google SecOps YARA-L | 14 in pack + 5 deployable | Syntax-checked by hand, **not yet tested on a live tenant** |
+| Deployable queries (Splunk/Sentinel/Elastic) | 5 detections | Converted, syntax reviewed |
+| Platform guides | QRadar, Google SecOps, FortiSIEM, Wazuh | Documentation |
+| Good first issues | 20 open | See CONTRIBUTING 10-minute path |
+
+"Validated" in this repo means the syntax and conventions pass automated checks. It does not mean a rule has fired on production data — where a rule has not been lab-tested, the file says so.
+
 ## Who this is for
 
 - People starting a career in cybersecurity who want to work in a SOC.
