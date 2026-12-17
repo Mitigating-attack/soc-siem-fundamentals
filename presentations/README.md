@@ -23,6 +23,8 @@ Decks 00–07 each include a **Concepts, with examples** section — parsing, no
 | 10 | **Passwords to Passkeys**: Authentication — Every Login Method, the Attack That Broke It, and What Replaced It | SOC analysts, security engineers, interviewees | 34 | [PPTX](10-types-of-authentication.pptx) | [PDF](10-types-of-authentication.pdf) | ✅ Built |
 | 11 | **DES to Post-Quantum**: Encryption — Every Mechanism, the Attack That Broke It, and What Replaced It | SOC analysts, security engineers, interviewees | 34 | [PPTX](11-encryption.pptx) | [PDF](11-encryption.pdf) | ✅ Built |
 
+| 12–15 | **Atomic Red Team Ep1–Ep4**: Foundations · Lab Setup · Execution & Defense Evasion · Persistence, Discovery & Credential Access | SOC analysts, detection engineers | 30 each | [folder](atomic-red-team/) | [folder](atomic-red-team/) | ✅ Built |
+
 Batches are reviewed against the guides before the next batch starts (DESIGN.md §5.1). Decks 00–07 ship as a **v1.2.0** release asset after final-PDF approval; the Thales decks (08–09) ship with **v1.3.0**; the Authentication (10) and Encryption (11) decks ship with later releases (vehicles to be confirmed at tagging). No release is tagged yet.
 
 ## How to use
