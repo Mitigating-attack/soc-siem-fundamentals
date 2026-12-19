@@ -1,0 +1,25 @@
+timestamp_utc,source,event,user,source_ip_or_device,detail,note
+2026-12-08 15:00:00,UBA,risk-alert,leah.marsh,,rare hour + rare device,"lead, not verdict"
+2026-12-08 16:00:00,EntraID-signin,sign-in-success,priya.s,10.20.30.72,managed device,normal
+2026-12-08 17:00:00,Drive,download,rohan.m,10.20.30.71,4 files,normal
+2026-12-08 18:00:00,Drive,external-share,priya.s,10.20.30.72,2 files to partner.example,approved domain
+2026-12-08 19:00:00,Workspace,sign-in-success,svc-archive,10.20.30.60,dormant 210 days,
+2026-12-08 20:00:00,EntraID-audit,Add member to role,admin.rahul,10.20.30.15,temp.vendor -> Global Administrator,
+2026-12-08 21:10:00,EntraID-signin,sign-in-failure,aisha.k,192.0.2.80,,spray shape
+2026-12-08 21:11:00,EntraID-signin,sign-in-failure,rohan.m,192.0.2.80,,spray shape
+2026-12-08 21:12:00,EntraID-signin,sign-in-failure,priya.s,192.0.2.80,,spray shape
+2026-12-08 21:13:00,EntraID-signin,sign-in-failure,kiran.d,192.0.2.80,,spray shape
+2026-12-08 21:14:00,EntraID-signin,sign-in-failure,meera.j,192.0.2.80,,spray shape
+2026-12-08 21:15:00,EntraID-signin,sign-in-failure,arjun.p,192.0.2.80,,spray shape
+2026-12-08 22:50:00,EntraID-signin,mfa-prompt-denied,omar.q,198.51.100.23,,
+2026-12-08 22:51:00,EntraID-signin,mfa-prompt-denied,omar.q,198.51.100.23,,
+2026-12-08 22:52:00,EntraID-signin,mfa-prompt-denied,omar.q,198.51.100.23,,
+2026-12-08 22:53:00,EntraID-signin,mfa-prompt-denied,omar.q,198.51.100.23,,
+2026-12-08 22:54:00,EntraID-signin,mfa-prompt-denied,omar.q,198.51.100.23,,
+2026-12-08 22:55:00,EntraID-signin,mfa-prompt-denied,omar.q,198.51.100.23,,
+2026-12-08 22:56:00,EntraID-signin,mfa-prompt-denied,omar.q,198.51.100.23,,
+2026-12-08 22:58:00,EntraID-signin,mfa-approved,omar.q,198.51.100.23,,after 7 denied
+2026-12-08 23:02:00,EntraID-signin,sign-in-success,leah.marsh,203.0.113.45,unmanaged device,MFA satisfied
+2026-12-08 23:05:00,Drive,download,leah.marsh,203.0.113.45,38 files,bulk
+2026-12-08 23:09:00,Drive,external-share,leah.marsh,203.0.113.45,3 files to unknown.example,
+2026-12-08 23:12:00,Defender,device-alert,leah.marsh,WS-114,laptop asleep at office,device evidence

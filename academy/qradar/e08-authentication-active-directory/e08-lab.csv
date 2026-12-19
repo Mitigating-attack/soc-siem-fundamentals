@@ -1,0 +1,32 @@
+timestamp_utc,source,event,user,source_ip,code_or_detail,note
+2026-12-08 02:40:00,MFA,push-denied,leah.marsh,203.0.113.45,,
+2026-12-08 02:40:07,MFA,push-denied,leah.marsh,203.0.113.45,,
+2026-12-08 02:40:14,MFA,push-denied,leah.marsh,203.0.113.45,,
+2026-12-08 02:40:21,MFA,push-denied,leah.marsh,203.0.113.45,,
+2026-12-08 02:40:28,MFA,push-denied,leah.marsh,203.0.113.45,,
+2026-12-08 02:40:35,MFA,push-denied,leah.marsh,203.0.113.45,,
+2026-12-08 02:40:42,MFA,push-denied,leah.marsh,203.0.113.45,,
+2026-12-08 02:40:49,MFA,push-denied,leah.marsh,203.0.113.45,,
+2026-12-08 02:40:56,MFA,push-approved,leah.marsh,203.0.113.45,,
+2026-12-08 02:41:05,EntraID,sign-in-success,leah.marsh,203.0.113.45,MFA satisfied,
+2026-12-08 04:00:20,DC-01,4771-failure,aisha.k,10.20.30.88,0x18,
+2026-12-08 04:01:20,DC-01,4771-failure,rohan.m,10.20.30.88,0x18,
+2026-12-08 04:02:20,DC-01,4771-failure,priya.s,10.20.30.88,0x18,
+2026-12-08 04:03:20,DC-01,4771-failure,kiran.d,10.20.30.88,0x18,
+2026-12-08 04:04:20,DC-01,4771-failure,meera.j,10.20.30.88,0x18,
+2026-12-08 04:05:20,DC-01,4771-failure,arjun.p,10.20.30.88,0x18,
+2026-12-08 04:06:20,DC-01,4771-failure,sana.f,10.20.30.88,0x18,
+2026-12-08 04:07:20,DC-01,4771-failure,vikram.t,10.20.30.88,0x18,
+2026-12-08 04:08:20,DC-01,4771-failure,neha.r,10.20.30.88,0x18,
+2026-12-08 04:09:20,DC-01,4771-failure,imran.h,10.20.30.88,0x18,
+2026-12-08 04:20:40,DC-01,4768-failure,test1,10.20.30.88,0x6,
+2026-12-08 04:21:40,DC-01,4768-failure,admin2,10.20.30.88,0x6,
+2026-12-08 04:22:40,DC-01,4768-failure,svc-old,10.20.30.88,0x6,
+2026-12-08 08:00:10,DC-01,4768-success,priya.s,10.20.30.72,AES256,
+2026-12-08 08:00:12,DC-01,4769-success,priya.s,10.20.30.72,cifs/FS-01,
+2026-12-08 08:05:00,DC-01,4776-success,svc-print,10.20.30.99,NTLM,legacy printer
+2026-12-08 08:10:00,VPN-GW,RADIUS-Accept,rohan.m,198.51.100.23,,MFA ok
+2026-12-08 08:11:00,VPN-GW,RADIUS-Reject,rohan.m,198.51.100.23,,wrong password
+2026-12-08 08:12:00,VPN-GW,RADIUS-Reject,ghost.user,192.0.2.80,,unknown user
+2026-12-08 08:15:00,DC-01,4771-failure,kiran.d,10.20.30.74,clock-skew,workstation clock 9 min fast
+2026-12-08 08:20:00,DC-01,4728,admin.rahul,10.20.30.15,,temp.vendor added to Domain Admins

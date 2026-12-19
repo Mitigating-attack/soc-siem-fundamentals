@@ -1,0 +1,21 @@
+timestamp_utc,host,event,parent_or_source,child_or_target,user,detail,note
+2026-12-08 09:01:05,WS-114,Sysmon1,WINWORD.EXE,powershell.exe,leah.marsh,,
+2026-12-08 09:01:20,WS-114,Sysmon1,powershell.exe,rundll32.exe,leah.marsh,,user-writable path
+2026-12-08 09:01:35,WS-114,Sysmon3,powershell.exe,198.51.100.23:443,leah.marsh,,
+2026-12-08 09:02:00,WS-114,Sysmon10,unknown.exe,lsass.exe,leah.marsh,,first-seen accessor
+2026-12-08 09:03:00,WS-207,Sysmon1,explorer.exe,chrome.exe,omar.q,,
+2026-12-08 09:04:00,WS-207,Sysmon1,services.exe,msiexec.exe,SYSTEM,,"signed installer, patch window"
+2026-12-08 09:05:00,WS-207,Sysmon1,explorer.exe,certutil.exe,omar.q,,"download signal, no ticket"
+2026-12-08 09:06:00,WS-114,Sysmon1,explorer.exe,notepad.exe,leah.marsh,,
+2026-12-08 09:10:00,WS-207,5140-ADMIN$,FS-01,,omar.q,,no change ticket
+2026-12-08 09:11:00,WS-207,5140-ADMIN$,SRV-APP-01,,omar.q,,no change ticket
+2026-12-08 09:12:00,WS-207,5140-ADMIN$,WS-114,,omar.q,,no change ticket
+2026-12-08 09:13:00,WS-207,5140-ADMIN$,WS-118,,omar.q,,no change ticket
+2026-12-08 09:14:00,WS-207,5140-ADMIN$,DC-01,,omar.q,,no change ticket
+2026-12-08 09:15:00,FS-01,5145,ADMIN$,svc-backup,,,detailed share auditing on
+2026-12-08 09:16:00,WS-114,Sysmon1,wmiprvse.exe,cmd.exe,SYSTEM,,remote execution signal
+2026-12-08 11:00:00,PATCH-01,5140-ADMIN$,FS-01,,svc-patch,,CHG-1042 patch window
+2026-12-08 11:01:00,PATCH-01,5140-ADMIN$,SRV-APP-01,,svc-patch,,CHG-1042 patch window
+2026-12-08 11:02:00,PATCH-01,5140-ADMIN$,WS-114,,svc-patch,,CHG-1042 patch window
+2026-12-08 11:03:00,PATCH-01,5140-ADMIN$,WS-118,,svc-patch,,CHG-1042 patch window
+2026-12-08 11:04:00,PATCH-01,5140-ADMIN$,WS-207,,svc-patch,,CHG-1042 patch window

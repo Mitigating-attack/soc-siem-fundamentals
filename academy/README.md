@@ -7,7 +7,7 @@ Structured, episode-based training series for SOC analysts — each episode ship
 | Series | Episodes | Status | Start here |
 |---|---|---|---|
 | [LOLBAS — Living Off The Land](lolbas/) | 4 | Complete | [Episode 1](lolbas/ep1-foundations/) |
-| QRadar Academy | 42 planned | In progress | Coming soon |
+| [QRadar Academy](qradar/) | 42 planned | E07–E11 live | [Episode 7](qradar/e07-windows-sysmon-event-ids/) |
 | Atomic Red Team | 6 planned | Ep1–Ep4 live | [Presentations](../presentations/atomic-red-team/) |
 | Interview Q&A (L1/L2/L3) | 3 decks | Complete | [Presentations](../presentations/interview-questions/) |
 
